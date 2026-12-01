@@ -127,6 +127,7 @@ import com.newtube.mobile.downloads.DownloadMenu;
 import com.newtube.mobile.downloads.DownloadOption;
 import com.newtube.mobile.downloads.DownloadRegistry;
 import com.newtube.mobile.SessionWarmup;
+import com.newtube.mobile.translate.TranslationManager;
 import com.newtube.mobile.ui.common.FrameGate;
 import com.newtube.mobile.ui.common.Haptics;
 import com.newtube.mobile.ui.common.MagneticDrag;
@@ -258,6 +259,10 @@ public class MobilePlaybackActivity extends MobileActivity
     private View mWatchMetaRow;
     private ImageView mWatchExpand;
     private TextView mWatchDescription;
+    private TextView mWatchDescriptionTranslation;
+    private TranslationManager mTranslationManager;
+    private String mWatchDescriptionSource;
+    private boolean mWatchDescriptionTranslationLoading;
     private View mWatchLike;
     private ImageView mWatchLikeIcon;
     private TextView mWatchLikeCount;
@@ -465,6 +470,7 @@ public class MobilePlaybackActivity extends MobileActivity
         // overwrote the user's persisted global buffer preference. See createPlayerObjects().
 
         setContentView(R.layout.activity_mobile_playback);
+        mTranslationManager = TranslationManager.instance(this);
 
         // NEWTUBE(motion): Back minimizes like YouTube, and the back gesture previews it (the video
         // shrinks toward the mini card with the finger). Added here, before the comments panel's
@@ -724,6 +730,7 @@ public class MobilePlaybackActivity extends MobileActivity
         mWatchMetaRow = findViewById(R.id.mobile_watch_meta_row);
         mWatchExpand = findViewById(R.id.mobile_watch_expand);
         mWatchDescription = findViewById(R.id.mobile_watch_description);
+        mWatchDescriptionTranslation = findViewById(R.id.mobile_watch_description_translation);
         mWatchLike = findViewById(R.id.mobile_watch_like);
         mWatchLikeIcon = findViewById(R.id.mobile_watch_like_icon);
         mWatchLikeCount = findViewById(R.id.mobile_watch_like_count);
@@ -7808,7 +7815,7 @@ public class MobilePlaybackActivity extends MobileActivity
             mWatchSubs.setVisibility(View.VISIBLE);
         }
         if (!TextUtils.isEmpty(item.description)) {
-            mWatchDescription.setText(item.description);
+            bindWatchDescription(item.description);
         }
     }
 
@@ -7816,6 +7823,10 @@ public class MobilePlaybackActivity extends MobileActivity
         mDescriptionExpanded = false;
         mWatchDescription.setVisibility(View.GONE);
         mWatchDescription.setText(null);
+        mWatchDescriptionSource = null;
+        mWatchDescriptionTranslationLoading = false;
+        mWatchDescriptionTranslation.setVisibility(View.GONE);
+        mWatchDescriptionTranslation.setText(null);
         mWatchMeta.setText(null);
         mWatchMeta.setMaxLines(1);
         mWatchLikeCount.setText(R.string.mobile_watch_count_placeholder);
@@ -7937,7 +7948,7 @@ public class MobilePlaybackActivity extends MobileActivity
 
             String description = metadata.getDescription();
             if (!TextUtils.isEmpty(description)) {
-                mWatchDescription.setText(description);
+                bindWatchDescription(description);
             }
 
             if (!TextUtils.isEmpty(metadata.getAuthor())) {
@@ -8025,6 +8036,35 @@ public class MobilePlaybackActivity extends MobileActivity
         return TextUtils.isEmpty(text) || getString(R.string.mobile_watch_count_placeholder).contentEquals(text);
     }
 
+    private void bindWatchDescription(@NonNull String description) {
+        if (!TextUtils.equals(mWatchDescriptionSource, description)) {
+            mWatchDescriptionSource = description;
+            mWatchDescription.setText(description);
+            mWatchDescriptionTranslationLoading = false;
+            mWatchDescriptionTranslation.setVisibility(View.GONE);
+            mWatchDescriptionTranslation.setText(null);
+        }
+    }
+
+    private void translateWatchDescriptionIfNeeded() {
+        if (!mTranslationManager.isEnabled() || TextUtils.isEmpty(mWatchDescriptionSource)
+                || mWatchDescriptionTranslationLoading
+                || mWatchDescriptionTranslation.getVisibility() == View.VISIBLE) {
+            return;
+        }
+        final String source = mWatchDescriptionSource;
+        mWatchDescriptionTranslationLoading = true;
+        mWatchDescriptionTranslation.setText(R.string.mobile_watch_description_translating);
+        mWatchDescriptionTranslation.setVisibility(View.VISIBLE);
+        mTranslationManager.translate(source, (original, translated, fromCache) -> {
+            if (!TextUtils.equals(source, mWatchDescriptionSource)) {
+                return;
+            }
+            mWatchDescriptionTranslationLoading = false;
+            mWatchDescriptionTranslation.setText(translated);
+        });
+    }
+
     private void toggleDescription() {
         if (TextUtils.isEmpty(mWatchDescription.getText())) {
             return;
@@ -8039,6 +8079,11 @@ public class MobilePlaybackActivity extends MobileActivity
                     new androidx.transition.AutoTransition().setDuration(180));
         }
         mWatchDescription.setVisibility(mDescriptionExpanded ? View.VISIBLE : View.GONE);
+        mWatchDescriptionTranslation.setVisibility(mDescriptionExpanded && !mWatchDescriptionTranslationLoading
+                && !TextUtils.isEmpty(mWatchDescriptionTranslation.getText()) ? View.VISIBLE : View.GONE);
+        if (mDescriptionExpanded) {
+            translateWatchDescriptionIfNeeded();
+        }
         // Expanded: let the views/date line wrap so long localized dates (e.g. "29 de des. 2019"
         // behind a wordy label) are fully readable instead of ellipsized.
         mWatchMeta.setMaxLines(mDescriptionExpanded ? Integer.MAX_VALUE : 1);
