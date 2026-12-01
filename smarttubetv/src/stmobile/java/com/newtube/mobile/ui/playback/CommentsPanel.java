@@ -41,6 +41,7 @@ import com.liskovsoft.smartyoutubetv2.common.utils.LoadFailure;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
 import com.liskovsoft.youtubeapi.service.YouTubeSignInService;
+import com.newtube.mobile.translate.TranslationManager;
 import com.newtube.mobile.ui.common.MobileSnackbar;
 
 import java.util.ArrayList;
@@ -258,12 +259,14 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
     private boolean mUiTest;
     @Nullable
     private PopupWindow mCommentMenu;
+    private final TranslationManager mTranslationManager;
 
     CommentsPanel(FragmentActivity activity, CommentsPanelLayout layout, Host host) {
         mActivity = activity;
         mHost = host;
         mLayout = layout;
         mDensity = activity.getResources().getDisplayMetrics().density;
+        mTranslationManager = TranslationManager.instance(activity);
         CommentsService service = null;
         try {
             service = YouTubeServiceManager.instance().getCommentsService();
@@ -1876,13 +1879,23 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
     /** The ⋮ of the person's own comment: Delete, growing from under the button. */
     @Override
     public void onMoreClicked(CommentsAdapter.Entry entry, View anchor) {
-        if (mCommentMenu != null || mReleased || mPageTransition || !isOwnComment(entry)) {
+        if (mCommentMenu != null || mReleased || mPageTransition) {
             return;
         }
         dismissSortMenu(false);
         View content = LayoutInflater.from(mActivity).inflate(R.layout.mobile_comment_menu,
                 (ViewGroup) mLayout, false);
-        content.findViewById(R.id.comment_menu_delete).setOnClickListener(v -> {
+        View translate = content.findViewById(R.id.comment_menu_translate);
+        TextView translateTitle = content.findViewById(R.id.comment_menu_translate_title);
+        translateTitle.setText(entry.hasTranslation()
+                ? R.string.mobile_comments_hide_translation : R.string.mobile_comments_translate);
+        translate.setOnClickListener(v -> {
+            dismissCommentMenu();
+            onTranslateClicked(entry);
+        });
+        View delete = content.findViewById(R.id.comment_menu_delete);
+        delete.setVisibility(isOwnComment(entry) ? View.VISIBLE : View.GONE);
+        delete.setOnClickListener(v -> {
             dismissCommentMenu();
             onDeleteClicked(entry);
         });
@@ -1934,6 +1947,46 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
             }
             menu.dismiss();
         }
+    }
+
+    @Override
+    public void onTranslateClicked(CommentsAdapter.Entry entry) {
+        if (mReleased || TextUtils.isEmpty(entry.item.getMessage())) {
+            return;
+        }
+        if (entry.hasTranslation()) {
+            entry.setTranslatedText(null);
+            onTranslationChanged(entry);
+            return;
+        }
+        if (entry.isTranslationLoading()) {
+            return;
+        }
+        if (!mTranslationManager.isEnabled()) {
+            MobileSnackbar.show(mActivity, R.string.mobile_comments_translation_disabled);
+            return;
+        }
+        entry.setTranslationLoading(true);
+        notifyTranslationChanged(entry);
+        mTranslationManager.translate(entry.item.getMessage(), (original, translated, fromCache) -> {
+            if (mReleased) {
+                return;
+            }
+            entry.setTranslatedText(translated);
+            notifyTranslationChanged(entry);
+        });
+    }
+
+    @Override
+    public void onTranslationChanged(CommentsAdapter.Entry entry) {
+        if (!mReleased) {
+            notifyTranslationChanged(entry);
+        }
+    }
+
+    private void notifyTranslationChanged(CommentsAdapter.Entry entry) {
+        mListAdapter.notifyEntry(entry, null);
+        mRepliesAdapter.notifyEntry(entry, null);
     }
 
     /**

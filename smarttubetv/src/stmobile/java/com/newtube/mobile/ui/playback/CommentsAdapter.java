@@ -74,6 +74,8 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         void onComposeClicked(boolean reply);
         void onReplyClicked(Entry entry);
         void onMoreClicked(Entry entry, View anchor);
+        void onTranslateClicked(Entry entry);
+        void onTranslationChanged(Entry entry);
         void onDeleteClicked(Entry entry);
         /** The signed-in person wrote it: it gets the ⋮ with Delete. */
         boolean isOwnComment(Entry entry);
@@ -97,6 +99,9 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         List<Entry> postedReplies = new ArrayList<>();
         @Nullable
         private CharSequence mText;
+        @Nullable
+        private String mTranslatedText;
+        private boolean mTranslationLoading;
 
         Entry(CommentItem item, boolean isReply) {
             this.item = item;
@@ -129,6 +134,28 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         /** NEWTUBE(theme): the styled text carries the link colour; build it again on next bind. */
         void forgetStyledText() {
             mText = null;
+        }
+
+        @Nullable
+        String translatedText() {
+            return mTranslatedText;
+        }
+
+        boolean isTranslationLoading() {
+            return mTranslationLoading;
+        }
+
+        boolean hasTranslation() {
+            return !TextUtils.isEmpty(mTranslatedText);
+        }
+
+        void setTranslationLoading(boolean loading) {
+            mTranslationLoading = loading;
+        }
+
+        void setTranslatedText(@Nullable String translatedText) {
+            mTranslationLoading = false;
+            mTranslatedText = TextUtils.equals(item.getMessage(), translatedText) ? null : translatedText;
         }
     }
 
@@ -512,6 +539,7 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         private final TextView mPinnedLabel;
         private final TextView mMeta;
         private final CommentTextView mMessage;
+        private final TextView mTranslation;
         private final View mLike;
         private final ImageView mLikeIcon;
         private final View mLikeCountBox;
@@ -540,6 +568,7 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             mPinnedLabel = itemView.findViewById(R.id.comment_pinned_label);
             mMeta = itemView.findViewById(R.id.comment_meta);
             mMessage = itemView.findViewById(R.id.comment_message);
+            mTranslation = itemView.findViewById(R.id.comment_translation);
             mLike = itemView.findViewById(R.id.comment_like);
             mLikeIcon = itemView.findViewById(R.id.comment_like_icon);
             mLikeCountBox = itemView.findViewById(R.id.comment_like_count_box);
@@ -585,6 +614,12 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                     mListener.onMoreClicked(mEntry, v);
                 }
             });
+            mTranslation.setOnClickListener(v -> {
+                if (mEntry != null && mEntry.hasTranslation()) {
+                    mEntry.setTranslatedText(null);
+                    mListener.onTranslationChanged(mEntry);
+                }
+            });
             itemView.setOnLongClickListener(v -> {
                 if (mEntry != null) {
                     mListener.onCopy(mEntry);
@@ -618,6 +653,16 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             mMessage.setText(entry.mText);
             mMessage.setVisibility(TextUtils.isEmpty(entry.mText) ? View.GONE : View.VISIBLE);
             mMessage.setExpanded(mIsParent || entry.expanded, false);
+            if (entry.isTranslationLoading()) {
+                mTranslation.setText(R.string.mobile_comments_translating);
+                mTranslation.setVisibility(View.VISIBLE);
+            } else if (entry.hasTranslation()) {
+                mTranslation.setText(entry.translatedText());
+                mTranslation.setVisibility(View.VISIBLE);
+            } else {
+                mTranslation.setText(null);
+                mTranslation.setVisibility(View.GONE);
+            }
 
             bindLike(false);
 
@@ -626,7 +671,7 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             if (replies) {
                 mRepliesLabel.setText(entry.replyLabel(context));
             }
-            mMore.setVisibility(mListener.isOwnComment(entry) ? View.VISIBLE : View.GONE);
+            mMore.setVisibility(View.VISIBLE);
 
             loadAvatar(mAvatar, avatarUrl(item.getAuthorPhoto()), mAvatarPx);
         }

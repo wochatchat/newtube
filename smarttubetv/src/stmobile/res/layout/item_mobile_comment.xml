@@ -87,6 +87,18 @@
             app:lineHeight="20sp"
             tools:text="This is a great comment that might wrap across several lines of text." />
 
+        <TextView
+            android:id="@+id/comment_translation"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:lineHeight="20sp"
+            android:textColor="@color/mobile_color_on_surface_secondary"
+            android:textSize="14sp"
+            android:visibility="gone"
+            tools:text="This is the translated comment."
+            tools:visibility="visible" />
+
         <LinearLayout
             android:id="@+id/comment_actions"
             android:layout_width="wrap_content"

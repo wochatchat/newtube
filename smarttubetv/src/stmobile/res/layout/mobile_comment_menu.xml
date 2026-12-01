@@ -12,8 +12,27 @@
     android:paddingBottom="6dp">
 
     <LinearLayout
-        android:id="@+id/comment_menu_delete"
+        android:id="@+id/comment_menu_translate"
         style="@style/MobileCommentsSortRow">
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_marginEnd="16dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_settings_translation" />
+
+        <TextView
+            android:id="@+id/comment_menu_translate_title"
+            style="@style/MobileCommentsSortTitle"
+            android:text="@string/mobile_comments_translate" />
+
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/comment_menu_delete"
+        style="@style/MobileCommentsSortRow"
+        android:visibility="gone">
 
         <ImageView
             android:layout_width="20dp"
