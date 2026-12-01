@@ -34,7 +34,7 @@ jobs:
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
 
       - name: Lint the translations
-        run: ./gradlew --no-daemon :smarttubetv:lintStmobileDebug -PtranslationLint
+        run: ./gradlew --no-daemon :smarttubetv:lintStmobileRelease -PtranslationLint
 
       - name: Build
-        run: ./gradlew --no-daemon :smarttubetv:assembleStmobileDebug
+        run: ./gradlew --no-daemon :smarttubetv:assembleStmobileRelease

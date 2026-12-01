@@ -29,16 +29,16 @@ screen in `ui/settings/`: a new setting is a row there (design and per-row audit
 
 ## Build
 ```
-ANDROID_HOME=<sdk> ./gradlew :smarttubetv:assembleStmobileDebug   # verification builds
-ANDROID_HOME=<sdk> ./gradlew :smarttubetv:assembleStmobileRelease # distribution
-# -> smarttubetv/build/outputs/apk/stmobile/<type>/NewTube_<ver>_<abi>.apk
+ANDROID_HOME=<sdk> ./gradlew :smarttubetv:assembleStmobileRelease # all APK builds
+# -> smarttubetv/build/outputs/renamed_apks/stmobileRelease/NewTube_<ver>_<abi>.apk
 ```
 On an x86_64 emulator add `-PemulatorAbi` (native Cronet/J2V8; without it every
-CPU-bound timing runs through ARM translation — see HANDOFF §29).
-Use DEBUG builds for on-device verification — the NetPath per-chunk/cronet/
-request logging is debug-gated. `minifyEnabled` is off (the live-DASH parser
-and pref plumbing rely on reflection over media3 internals — do not enable R8
-without auditing `LiveDashManifestParser` + `Helpers.setField` call sites).
+CPU-bound timing runs through ARM translation — see HANDOFF §29). Device
+verification also uses the signed Release APK. Debug-only diagnostics remain
+available in source and tests, but Debug APKs are not built or distributed.
+`minifyEnabled` is off (the live-DASH parser and pref plumbing rely on reflection
+over media3 internals — do not enable R8 without auditing
+`LiveDashManifestParser` + `Helpers.setField` call sites).
 
 ## Hard-won rules (violating these has already cost debugging days)
 - **logcat dumps contain NUL bytes** — plain grep silently returns nothing;
