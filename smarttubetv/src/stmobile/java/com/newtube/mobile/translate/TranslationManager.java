@@ -143,15 +143,15 @@ public final class TranslationManager {
     /** A short status suitable for the translation settings page. */
     @NonNull
     public String healthStatus() {
-        return mPrefs.getString("health_status_" + getEngine(), "unknown");
+        return mPrefs.getString("health_status_" + engine().id(), "unknown");
     }
 
     public void clearHealthStatus() {
-        mPrefs.edit().remove("health_status_" + getEngine()).apply();
+        mPrefs.edit().remove("health_status_" + engine().id()).apply();
     }
 
-    private void recordHealth(boolean success) {
-        mPrefs.edit().putString("health_status_" + getEngine(), success ? "ok" : "error").apply();
+    private void recordHealth(@NonNull TranslationEngine engine, boolean success) {
+        mPrefs.edit().putString("health_status_" + engine.id(), success ? "ok" : "error").apply();
     }
 
     /** Returns a cached value without starting a network request. */
@@ -202,11 +202,11 @@ public final class TranslationManager {
                         mCache.put(engine.id(), target, original, translated);
                     }
                 } catch (IOException | RuntimeException ignored) {
-                    recordHealth(false);
+                    recordHealth(engine, false);
                     // The original is the deliberate offline/error fallback.
                 }
                 if (!original.equals(translated)) {
-                    recordHealth(true);
+                    recordHealth(engine, true);
                 }
             }
             final String result = translated;
@@ -274,9 +274,9 @@ public final class TranslationManager {
                     if (translated.size() != chunk.size()) {
                         throw new IOException("translation batch size mismatch");
                     }
-                    recordHealth(true);
+                    recordHealth(engine, true);
                 } catch (IOException | RuntimeException ignored) {
-                    recordHealth(false);
+                    recordHealth(engine, false);
                 }
                 for (int chunkIndex = 0; chunkIndex < chunk.size(); chunkIndex++) {
                     String original = chunk.get(chunkIndex);
@@ -355,14 +355,20 @@ public final class TranslationManager {
 
     private static int chunkEnd(List<String> values, int start) {
         int end = start;
+        int expandedTexts = 0;
         int chars = 0;
-        while (end < values.size() && end - start < MAX_BATCH_TEXTS) {
+        while (end < values.size()) {
             String value = values.get(end);
             int length = value != null ? value.length() : 0;
-            if (end > start && chars + length > MAX_BATCH_CHARS) {
+            int parts = (length + MAX_TEXT_CHARS - 1) / MAX_TEXT_CHARS;
+            parts = Math.max(1, parts);
+            int nextChars = chars + length;
+            int nextTexts = expandedTexts + parts;
+            if (end > start && (nextTexts > MAX_BATCH_TEXTS || nextChars > MAX_BATCH_CHARS)) {
                 break;
             }
-            chars += length;
+            expandedTexts = nextTexts;
+            chars = nextChars;
             end++;
         }
         return Math.max(start + 1, end);

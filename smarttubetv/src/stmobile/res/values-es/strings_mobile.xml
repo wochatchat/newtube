@@ -88,6 +88,7 @@
     <string name="mobile_watch_related">A continuación</string>
     <string name="mobile_watch_offline">Sin conexión</string>
     <string name="mobile_watch_description">Descripción</string>
+    <string name="mobile_watch_description_translating">Traduciendo&#8230;</string>
     <string name="mobile_watch_queue_from">Reproduciendo de %1$s</string>
     <string name="mobile_watch_queue_fallback">la cola</string>
     <string name="mobile_watch_queue_now_playing">Reproduciendo ahora</string>
@@ -176,6 +177,12 @@
     <string name="mobile_comments_show_less">Mostrar menos</string>
     <string name="mobile_comments_open_replies">Abrir respuestas</string>
     <string name="mobile_comments_copy">Copiar comentario</string>
+    <string name="mobile_comments_translate">Traducir</string>
+    <string name="mobile_comments_translate_all">Traducir comentarios cargados</string>
+    <string name="mobile_comments_already_translated">Los comentarios cargados ya están traducidos</string>
+    <string name="mobile_comments_hide_translation">Ocultar traducción</string>
+    <string name="mobile_comments_translating">Traduciendo&#8230;</string>
+    <string name="mobile_comments_translation_disabled">Activa primero la traducción en Ajustes</string>
     <string name="mobile_comments_copied">Comentario copiado</string>
     <string name="mobile_comments_like">Me gusta el comentario</string>
     <string name="mobile_comments_unlike">Quitar me gusta</string>
