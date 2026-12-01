@@ -44,7 +44,7 @@
     <string name="dialog_add_to_playlist">添加至播放列表或从中移除</string>
     <string name="msg_signed_users_only">仅限已登录用户</string>
     <string name="msg_cant_load_content">无法加载内容。\n1）开启观看历史记录。\n2）检查设备的日期和时间设置。\n3）检查网络连接。\n4）检查代理设置。\n5）尝试登录你的账号。\n6）这里可能什么都没有。</string>
-    <string name="title_video_presets">视频预设</string>
+    <string name="title_video_presets">视频默认</string>
     <string name="settings_accounts">帐号</string>
     <string name="settings_left_panel">编辑分类</string>
     <string name="settings_themes">主题</string>
@@ -58,6 +58,8 @@
     <string name="dialog_remove_account">注销</string>
     <string name="dialog_add_account">登录</string>
     <string name="default_lang">默认</string>
+    <string name="default_lang_with_value">%1$s - %2$s</string>
+    <string name="language_current_suffix">（%1$s）</string>
     <string name="dialog_select_language">语言</string>
     <string name="subtitle_default">默认</string>
     <string name="subtitle_white_semi_transparent">白字半透明背景</string>
@@ -69,6 +71,10 @@
     <string name="card_animated_previews">动画预览</string>
     <string name="web_site">网站</string>
     <string name="donation">捐赠</string>
+    <string name="donation_patreon">Patreon（Visa、Mastercard、PayPal）</string>
+    <string name="donation_paypal_email">PayPal（邮箱）</string>
+    <string name="donation_patreon_entry">Patreon（Visa、Mastercard、PayPal）|https://www.patreon.com/smarttube</string>
+    <string name="donation_paypal_email_entry">PayPal（邮箱）|firsthash@gmail.com</string>
     <string name="dialog_about">关于</string>
     <string name="dialog_player_ui">视频播放器</string>
     <string name="player_show_ui_on_pause">暂停时显示用户界面</string>
@@ -117,7 +123,7 @@
     <string name="repeat_mode_pause_alt">仅连续播放播放列表中的视频</string>
     <string name="repeat_mode_none">单个视频结束后停止播放（队列除外）</string>
     <string name="subscribed_to_channel">已订阅</string>
-    <string name="unsubscribed_from_channel">已退订</string>
+    <string name="unsubscribed_from_channel">已取消订阅</string>
     <string name="subtitle_yellow_transparent">黄字透明背景</string>
     <string name="subtitle_white_transparent">白字透明背景</string>
     <string name="subtitle_white_black">白字黑色背景</string>
@@ -154,7 +160,7 @@
     <string name="player_seek_preview_carousel">轮播图</string>
     <string name="player_seek_preview_carousel_slow">轮播图（慢速，采用关键帧）</string>
     <string name="player_seek_preview_carousel_fast">轮播图（快速，预览不精确）</string>
-    <string name="unsubscribe_from_channel">退订频道</string>
+    <string name="unsubscribe_from_channel">取消订阅频道</string>
     <string name="card_title_lines_num">卡片标题行数</string>
     <string name="card_auto_scrolled_title">自动滚动标题</string>
     <string name="share_link">分享链接</string>
@@ -201,8 +207,8 @@
     <string name="remote_session_closed">遥控配对已断开</string>
     <string name="msg_mode_switch_error">无法切换显示模式至 \"%s</string>
     <string name="msg_player_error">播放器发生错误 %s。正在重新播放……</string>
-    <string name="video_preset_disabled">无预设</string>
-    <string name="video_preset_enabled">下一个视频的格式将根据预设值设置</string>
+    <string name="video_preset_disabled">无默认</string>
+    <string name="video_preset_enabled">下一个视频的格式将根据默认值设置</string>
     <string name="player_sleep_timer">睡眠定时</string>
     <string name="player_show_quality_info">控制条显示画质信息</string>
     <string name="player_remember_each_speed">记住每个视频的播放速度</string>
@@ -259,7 +265,7 @@
     <string name="breaking_news_row_name">突发新闻</string>
     <string name="covid_news_row_name">COVID-19新闻</string>
     <string name="enable_voice_search">启用全局搜索（需要固件支持）</string>
-    <string name="subscribe_unsubscribe_from_channel">订阅/退订频道</string>
+    <string name="subscribe_unsubscribe_from_channel">订阅/取消订阅频道</string>
     <string name="app_backup_restore">备份/恢复</string>
     <string name="app_backup">备份应用数据</string>
     <string name="app_restore">恢复应用数据</string>
@@ -433,8 +439,8 @@
     <string name="dialog_add_remove_from">添加至 %s 或从中移除</string>
     <string name="lb_playback_controls_skip_next">跳转至下一个视频</string>
     <string name="lb_playback_controls_skip_previous">跳过上集回顾/返回起始位置</string>
-    <string name="alt_presets_behavior">备用预设操作（低带宽）</string>
-    <string name="alt_presets_behavior_desc">应用将尽量维持与所选预设相对应的带宽，而不是匹配分辨率、帧率和解码器。</string>
+    <string name="alt_presets_behavior">备用默认操作（低带宽）</string>
+    <string name="alt_presets_behavior_desc">应用将尽量维持与所选默认相对应的带宽，而不是匹配分辨率、帧率和解码器。</string>
     <string name="sleep_timer">睡眠定时（如果超过一小时未使用遥控）</string>
     <string name="sleep_timer_desc">如果用户超过一小时未使用遥控则暂停播放</string>
     <string name="disable_vsync">禁用垂直同步</string>
@@ -475,6 +481,10 @@
     <string name="skip_24_rate">跳过24帧格式（修复影院模式）</string>
     <string name="player_disable_suggestions">禁用建议</string>
     <string name="feedback">反馈</string>
+    <string name="feedback_telegram">Telegram</string>
+    <string name="feedback_discord">Discord</string>
+    <string name="feedback_telegram_entry">Telegram|https://t.me/SmartTubeEN</string>
+    <string name="feedback_discord_entry">Discord|https://discord.gg/Wt8HDDej5z</string>
     <string name="sources">来源</string>
     <string name="releases">发行</string>
     <string name="prefer_avc_over_vp9">解码器选择优先级：AVC高于VP9</string>
@@ -753,7 +763,10 @@
     <string name="msg_sign_in_to_save">登录后将视频保存到播放列表</string>
     <string name="about_app">关于 %1$s</string>
     <string name="about_source_code">源代码</string>
+    <string name="about_source_code_url" translatable="false">https://github.com/aleixrodriala/newtube</string>
     <string name="about_license">许可证</string>
+    <string name="about_license_name" translatable="false">MIT</string>
+    <string name="about_license_url" translatable="false">https://github.com/aleixrodriala/newtube/blob/main/LICENSE</string>
     <string name="diagnostic_log_send">发送诊断日志</string>
     <string name="diagnostic_log_send_desc">用于提交错误报告。包含你打开过的视频和频道；密码和登录令牌已移除</string>
     <string name="diagnostic_log_subject">%1$s %2$s 诊断日志</string>
@@ -774,4 +787,12 @@
     <string name="playlist_name_hint">播放列表名称</string>
     <string name="player_return_youtube_dislike">踩数（Return YouTube Dislike）</string>
     <string name="header_live">直播</string>
+    <plurals name="hours">
+        <item quantity="one">%s 小时</item>
+        <item quantity="other">%s 小时</item>
+    </plurals>
+    <plurals name="seconds">
+        <item quantity="one">%s 秒</item>
+        <item quantity="other">%s 秒</item>
+    </plurals>
 </resources>

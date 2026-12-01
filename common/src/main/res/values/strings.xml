@@ -80,6 +80,8 @@
     <!-- NEWTUBE(mobile): toast after device-code sign-in completes (mobile skips the account picker). -->
     <string name="signed_in_success">Signed in</string>
     <string name="default_lang">Default</string>
+    <string name="default_lang_with_value">%1$s - %2$s</string>
+    <string name="language_current_suffix"> (%1$s)</string>
     <string name="original_lang">Original</string>
     <string name="dialog_select_language">Language</string>
     <string name="subtitle_default">Default</string>
@@ -92,6 +94,10 @@
     <string name="card_animated_previews">Animated previews</string>
     <string name="web_site">Web site</string>
     <string name="donation">Donation</string>
+    <string name="donation_patreon">Patreon (Visa, Mastercard, PayPal)</string>
+    <string name="donation_paypal_email">PayPal (email)</string>
+    <string name="donation_patreon_entry">Patreon (Visa, Mastercard, PayPal)|https://www.patreon.com/smarttube</string>
+    <string name="donation_paypal_email_entry">PayPal (email)|firsthash@gmail.com</string>
     <string name="dialog_about">About</string>
     <string name="dialog_player_ui">Video player</string>
     <string name="player_show_ui_on_pause">Show UI on pause</string>
@@ -531,6 +537,10 @@
     <string name="player_disable_suggestions">Disable suggestions</string>
     <string name="suggestions">Suggestions</string>
     <string name="feedback">Feedback</string>
+    <string name="feedback_telegram">Telegram</string>
+    <string name="feedback_discord">Discord</string>
+    <string name="feedback_telegram_entry">Telegram|https://t.me/SmartTubeEN</string>
+    <string name="feedback_discord_entry">Discord|https://discord.gg/Wt8HDDej5z</string>
     <string name="sources">Sources</string>
     <string name="releases">Releases</string>
     <string name="prefer_avc_over_vp9">Codec selection: prefer avc over vp9</string>

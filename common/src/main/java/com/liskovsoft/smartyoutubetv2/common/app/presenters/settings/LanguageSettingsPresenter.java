@@ -70,7 +70,7 @@ public class LanguageSettingsPresenter extends BasePresenter<Void> {
 
         for (Entry<String, String> entry : languages.entrySet()) {
             if (entry.getValue().equals(language)) {
-                languageTitle = String.format(" (%s)", entry.getKey());
+                languageTitle = getContext().getString(R.string.language_current_suffix, entry.getKey());
             }
 
             options.add(UiOptionItem.from(
@@ -97,7 +97,7 @@ public class LanguageSettingsPresenter extends BasePresenter<Void> {
 
         for (Entry<String, String> entry : countries.entrySet()) {
             if (entry.getValue().equals(country)) {
-                countryTitle = String.format(" (%s)", entry.getKey());
+                countryTitle = getContext().getString(R.string.language_current_suffix, entry.getKey());
             }
 
             options.add(UiOptionItem.from(
@@ -121,14 +121,16 @@ public class LanguageSettingsPresenter extends BasePresenter<Void> {
     private Map<String, String> getSupportedLanguages() {
         LinkedHashMap<String, String> map = new LinkedHashMap<>();
         String language = LocaleUtility.getCurrentLocale(getContext()).getDisplayLanguage();
-        map.put(getContext().getResources().getString(R.string.default_lang) + " - " + language, "");
+        map.put(getContext().getString(R.string.default_lang_with_value,
+                getContext().getString(R.string.default_lang), language), "");
         return Helpers.getMap(Helpers.sortNatural(getContext().getResources().getStringArray(R.array.supported_languages)), "|", map);
     }
 
     private Map<String, String> getSupportedCountries() {
         LinkedHashMap<String, String> map = new LinkedHashMap<>();
         String country = LocaleUtility.getCurrentLocale(getContext()).getDisplayCountry();
-        map.put(getContext().getResources().getString(R.string.default_lang) + " - " + country, "");
+        map.put(getContext().getString(R.string.default_lang_with_value,
+                getContext().getString(R.string.default_lang), country), "");
         return Helpers.getMap(Helpers.sortNatural(getContext().getResources().getStringArray(R.array.supported_countries)), "|", map);
     }
 }

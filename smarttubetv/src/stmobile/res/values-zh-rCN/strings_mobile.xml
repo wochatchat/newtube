@@ -173,8 +173,8 @@
     <string name="unpin_from_sidebar">从侧边栏移除</string>
     <string name="unpinned_from_sidebar">已从侧边栏移除</string>
     <string name="subscribe_to_channel">订阅频道</string>
-    <string name="unsubscribe_from_channel">退订频道</string>
-    <string name="subscribe_unsubscribe_from_channel">订阅/退订频道</string>
+    <string name="unsubscribe_from_channel">取消订阅频道</string>
+    <string name="subscribe_unsubscribe_from_channel">订阅/取消订阅频道</string>
     <string name="share_link">分享链接</string>
     <string name="mobile_you_pinned">已置顶</string>
     <string name="pin_unpin_from_sidebar">添加至侧边栏或从中移除</string>
@@ -185,7 +185,7 @@
     <string name="mobile_settings_gesture_seek">滑动快进快退</string>
     <string name="mobile_settings_gesture_seek_summary">在视频上左右滑动</string>
     <string name="subscribed_to_channel">已订阅</string>
-    <string name="unsubscribed_from_channel">已退订</string>
+    <string name="unsubscribed_from_channel">已取消订阅</string>
     <string name="mobile_player_settings">设置</string>
     <string name="mobile_more_options_for">%1$s 的更多选项</string>
     <string name="mobile_comment_likes">%1$s 个赞</string>
@@ -341,7 +341,7 @@
     <string name="mobile_update_row_downloading">正在下载更新</string>
     <string name="mobile_update_row_downloading_percent">NewTube %1$s · %2$d%%</string>
     <string name="mobile_update_row_ready">更新准备安装</string>
-    <string name="mobile_update_channel_name">App 更新</string>
+    <string name="mobile_update_channel_name">应用更新</string>
     <string name="mobile_update_channel_desc">正在下载 NewTube 更新</string>
     <string name="mobile_theme">主题</string>
     <string name="mobile_theme_system">系统默认</string>
@@ -354,4 +354,24 @@
     <string name="mobile_about_share_text">NewTube —— 一款基于 SmartTube 的手机 YouTube 客户端：%1$s</string>
     <string name="sabr_vod_option">即使链接可用也优先 SABR（实验性；下一个 VOD）</string>
     <string name="sabr_vod_stopped">实验性 SABR 播放已停止。点播放重试，或在设置中禁用 SABR。</string>
+    <string name="app_name" translatable="false">NewTube</string>
+    <string name="mobile_about_repo_url" translatable="false">https://github.com/aleixrodriala/newtube</string>
+    <string name="mobile_about_site_url" translatable="false">https://newtube.org/</string>
+    <string name="mobile_card_go_to_channel">前往频道 %1$s</string>
+    <string name="mobile_cast_code_smarttube" translatable="false">SmartTube</string>
+    <string name="mobile_cast_code_youtube" translatable="false">YouTube</string>
+    <string name="mobile_channel_tab_more">更多</string>
+    <plurals name="mobile_comments_replies">
+        <item quantity="one">%1$d 条回复</item>
+        <item quantity="other">%1$d 条回复</item>
+    </plurals>
+    <string name="mobile_player_chapter_title" translatable="false">· %1$s</string>
+    <string name="mobile_player_duration" translatable="false"> / %1$s</string>
+    <string name="mobile_player_hold_speed" translatable="false">2x</string>
+    <string name="mobile_player_live" translatable="false">LIVE</string>
+    <string name="mobile_player_time_default" translatable="false">0:00</string>
+    <string name="mobile_theme_pure_black">纯黑</string>
+    <string name="mobile_theme_pure_black_summary">深色模式下使用纯黑而非深灰。在 OLED 屏幕上可节省电量</string>
+    <string name="mobile_watch_count_placeholder" translatable="false">&#8211;</string>
+    <string name="mobile_watch_queue_position" translatable="false">%1$d / %2$d</string>
 </resources>

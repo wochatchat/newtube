@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string-array name="donations">
-        <item>Patreon (Visa, Mastercard, PayPal)|https://www.patreon.com/smarttube</item>
+        <item>@string/donation_patreon_entry</item>
         <!--<item>BountySource (Visa, Mastercard, PayPal)|https://salt.bountysource.com/checkout/amount?team=smarttube</item>-->
-        <item>PayPal (email)|firsthash@gmail.com</item>
+        <item>@string/donation_paypal_email_entry</item>
         <!--<item>Buy me a coffee|https://www.buymeacoffee.com/stube</item>-->
         <!-- Direct PayPal still doesn't work -->
         <!--<item>PayPal (link)|https://www.paypal.com/donate/?business=2WLCM95RRVWZ6</item>-->
