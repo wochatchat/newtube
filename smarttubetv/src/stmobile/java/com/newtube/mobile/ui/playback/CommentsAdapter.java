@@ -41,6 +41,7 @@ import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.newtube.mobile.ui.common.MetaSeparator;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.regex.Matcher;
@@ -662,7 +663,7 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                 mTranslation.setText(R.string.mobile_comments_translating);
                 mTranslation.setVisibility(View.VISIBLE);
             } else if (entry.hasTranslation()) {
-                mTranslation.setText(entry.translatedText());
+                mTranslation.setText(buildTranslatedText(item, entry.translatedText(), mListener, mLinkColor));
                 mTranslation.setVisibility(View.VISIBLE);
             } else {
                 mTranslation.setText(null);
@@ -901,6 +902,164 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                 return super.performAccessibilityAction(host, action, args);
             }
         }
+    }
+
+    private static final String SPAN_MARKER_PREFIX = "__NEWTUBE_SPAN_";
+    private static final String SPAN_MARKER_SUFFIX = "__";
+
+    private static final class ProtectedSegment {
+        final String marker;
+        final int start;
+        final String text;
+        @Nullable
+        final CommentItem.Span link;
+        final boolean bold;
+
+        ProtectedSegment(String marker, int start, String text, @Nullable CommentItem.Span link, boolean bold) {
+            this.marker = marker;
+            this.start = start;
+            this.text = text;
+            this.link = link;
+            this.bold = bold;
+        }
+    }
+
+    /** The source sent to the engine, with styled/link text protected from translation. */
+    @NonNull
+    static String translationSource(CommentItem item) {
+        String message = trimmedMessage(item.getMessage());
+        List<ProtectedSegment> segments = protectedSegments(message, item.getMessageSpans());
+        if (segments.isEmpty()) {
+            return message;
+        }
+        StringBuilder source = new StringBuilder(message.length());
+        int cursor = 0;
+        for (ProtectedSegment segment : segments) {
+            int start = segment.start;
+            source.append(message, cursor, start);
+            source.append(segment.marker);
+            cursor = start + segment.text.length();
+        }
+        source.append(message, cursor, message.length());
+        return source.toString();
+    }
+
+    /** Restores protected links, timestamps, mentions and bold spans when every marker survived. */
+    @NonNull
+    static CharSequence buildTranslatedText(CommentItem item, String translated, Listener listener,
+                                            int linkColor) {
+        String message = trimmedMessage(item.getMessage());
+        List<ProtectedSegment> segments = protectedSegments(message, item.getMessageSpans());
+        if (segments.isEmpty()) {
+            return translated;
+        }
+        List<Integer> positions = new ArrayList<>(segments.size());
+        for (ProtectedSegment segment : segments) {
+            int first = translated.indexOf(segment.marker);
+            if (first < 0 || first != translated.lastIndexOf(segment.marker)) {
+                // The provider dropped a protected marker. The source segment was intentionally
+                // removed before translation, so showing the partial result would lose user text.
+                return trimmedMessage(item.getMessage());
+            }
+            positions.add(first);
+        }
+        StringBuilder restored = new StringBuilder(translated.length());
+        List<int[]> ranges = new ArrayList<>(segments.size());
+        List<ProtectedSegment> placed = new ArrayList<>(segments.size());
+        int cursor = 0;
+        while (true) {
+            int nextIndex = -1;
+            int nextPosition = Integer.MAX_VALUE;
+            for (int i = 0; i < positions.size(); i++) {
+                if (positions.get(i) >= cursor && positions.get(i) < nextPosition) {
+                    nextIndex = i;
+                    nextPosition = positions.get(i);
+                }
+            }
+            if (nextIndex < 0) {
+                restored.append(translated, cursor, translated.length());
+                break;
+            }
+            restored.append(translated, cursor, nextPosition);
+            ProtectedSegment segment = segments.get(nextIndex);
+            int start = restored.length();
+            restored.append(segment.text);
+            ranges.add(new int[]{start, restored.length()});
+            placed.add(segment);
+            cursor = nextPosition + segment.marker.length();
+            positions.set(nextIndex, -1);
+        }
+        SpannableString result = new SpannableString(restored);
+        for (int i = 0; i < placed.size(); i++) {
+            ProtectedSegment segment = placed.get(i);
+            int[] range = ranges.get(i);
+            if (segment.bold) {
+                result.setSpan(new StyleSpan(Typeface.BOLD), range[0], range[1],
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            if (segment.link != null) {
+                result.setSpan(new LinkSpan(segment.link, listener, linkColor), range[0], range[1],
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+        }
+        return result;
+    }
+
+    @NonNull
+    private static String trimmedMessage(@Nullable String value) {
+        if (TextUtils.isEmpty(value)) {
+            return "";
+        }
+        int end = value.length();
+        while (end > 0 && Character.isWhitespace(value.charAt(end - 1))) {
+            end--;
+        }
+        return value.substring(0, end);
+    }
+
+    @NonNull
+    private static List<ProtectedSegment> protectedSegments(String message,
+                                                              @Nullable List<CommentItem.Span> spans) {
+        List<ProtectedSegment> result = new ArrayList<>();
+        if (TextUtils.isEmpty(message) || spans == null || spans.isEmpty()
+                || message.contains(SPAN_MARKER_PREFIX)) {
+            return result;
+        }
+        List<Integer> boundaries = new ArrayList<>();
+        boundaries.add(0);
+        boundaries.add(message.length());
+        for (CommentItem.Span span : spans) {
+            int start = Math.max(0, span.start);
+            int end = Math.min(message.length(), span.end);
+            if (start < end) {
+                boundaries.add(start);
+                boundaries.add(end);
+            }
+        }
+        boundaries.sort(Comparator.naturalOrder());
+        int markerIndex = 0;
+        for (int i = 0; i + 1 < boundaries.size(); i++) {
+            int start = boundaries.get(i);
+            int end = boundaries.get(i + 1);
+            if (start >= end) {
+                continue;
+            }
+            CommentItem.Span link = null;
+            boolean bold = false;
+            for (CommentItem.Span span : spans) {
+                if (span.start <= start && span.end >= end) {
+                    bold |= span.bold;
+                    if (link == null && span.isLink()) {
+                        link = span;
+                    }
+                }
+            }
+            if (link != null || bold) {
+                result.add(new ProtectedSegment(SPAN_MARKER_PREFIX + markerIndex++ + SPAN_MARKER_SUFFIX,
+                        start, message.substring(start, end), link, bold));
+            }
+        }
+        return result;
     }
 
     /** The comment text with YouTube's bold stretches and links (timestamps included) in place. */

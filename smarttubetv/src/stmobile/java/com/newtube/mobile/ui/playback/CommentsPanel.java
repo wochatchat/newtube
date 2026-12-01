@@ -1975,9 +1975,13 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
             MobileSnackbar.show(mActivity, R.string.mobile_comments_already_translated);
             return;
         }
+        List<String> protectedOriginals = new ArrayList<>(translatable.size());
+        for (CommentsAdapter.Entry entry : translatable) {
+            protectedOriginals.add(CommentsAdapter.translationSource(entry.item));
+        }
         mTranslateAll.setEnabled(false);
         adapter.notifyDataSetChanged();
-        mTranslationManager.translate(originals, (source, translated) -> {
+        mTranslationManager.translate(protectedOriginals, (source, translated) -> {
             if (mReleased) {
                 return;
             }
@@ -2008,7 +2012,7 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         }
         entry.setTranslationLoading(true);
         notifyTranslationChanged(entry);
-        mTranslationManager.translate(entry.item.getMessage(), (original, translated, fromCache) -> {
+        mTranslationManager.translate(CommentsAdapter.translationSource(entry.item), (original, translated, fromCache) -> {
             if (mReleased) {
                 return;
             }
