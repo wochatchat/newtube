@@ -105,7 +105,7 @@ final class TranslationCache {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             byte[] bytes = digest.digest((engine + "\n" + target + "\n" + source)
-                    .getBytes(StandardCharsets.UTF_8));
+                    .getBytes(Charset.forName("UTF-8")));
             StringBuilder result = new StringBuilder(bytes.length * 2);
             for (byte value : bytes) {
                 result.append(String.format(java.util.Locale.US, "%02x", value & 0xff));

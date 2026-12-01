@@ -127,7 +127,7 @@ public final class SettingsPages {
         rows.add(SettingsRow.page(R.drawable.ic_settings_feeds, context.getString(R.string.mobile_settings_feeds),
                 context.getString(R.string.mobile_settings_feeds_summary), FEEDS));
         rows.add(SettingsRow.page(R.drawable.ic_settings_translation, context.getString(R.string.mobile_settings_translate),
-                () -> translationSummary(context), TRANSLATION));
+                null, TRANSLATION).summary(() -> translationSummary(context)));
         rows.add(SettingsRow.page(R.drawable.ic_settings_privacy, context.getString(R.string.mobile_settings_privacy),
                 context.getString(R.string.mobile_settings_privacy_summary), PRIVACY));
 
