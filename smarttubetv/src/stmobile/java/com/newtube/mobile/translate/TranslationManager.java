@@ -37,6 +37,9 @@ public final class TranslationManager {
     private static final String KEY_ENGINE = "engine";
     private static final String KEY_LIBRE_URL = "libre_url";
     private static final String KEY_DEEPL_KEY = "deepl_key";
+    private static final int MAX_BATCH_TEXTS = 20;
+    private static final int MAX_BATCH_CHARS = 12000;
+    private static final int MAX_TEXT_CHARS = 4500;
 
     private static final class Pending {
         final List<Callback> callbacks = new ArrayList<>();
@@ -137,6 +140,20 @@ public final class TranslationManager {
         mPrefs.edit().putString(KEY_DEEPL_KEY, key.trim()).apply();
     }
 
+    /** A short status suitable for the translation settings page. */
+    @NonNull
+    public String healthStatus() {
+        return mPrefs.getString("health_status_" + getEngine(), "unknown");
+    }
+
+    public void clearHealthStatus() {
+        mPrefs.edit().remove("health_status_" + getEngine()).apply();
+    }
+
+    private void recordHealth(boolean success) {
+        mPrefs.edit().putString("health_status_" + getEngine(), success ? "ok" : "error").apply();
+    }
+
     /** Returns a cached value without starting a network request. */
     @Nullable
     public String cachedTranslation(@NonNull String text) {
@@ -179,13 +196,17 @@ public final class TranslationManager {
             if (translated == null) {
                 translated = original;
                 try {
-                    List<String> values = engine.translate(Collections.singletonList(original), target);
+                    List<String> values = translateChunk(engine, Collections.singletonList(original), target);
                     if (values.size() == 1 && values.get(0) != null && !values.get(0).isEmpty()) {
                         translated = values.get(0);
                         mCache.put(engine.id(), target, original, translated);
                     }
                 } catch (IOException | RuntimeException ignored) {
+                    recordHealth(false);
                     // The original is the deliberate offline/error fallback.
+                }
+                if (!original.equals(translated)) {
+                    recordHealth(true);
                 }
             }
             final String result = translated;
@@ -220,7 +241,7 @@ public final class TranslationManager {
         return mGoogleEngine;
     }
 
-    /** Batch entry point for a future comments/list implementation; preserves input order. */
+    /** Batch translation preserves input order and splits large requests into safe chunks. */
     public void translate(@NonNull List<String> texts, @NonNull BatchCallback callback) {
         if (!isEnabled() || texts.isEmpty()) {
             callback.onResult(texts, texts);
@@ -231,37 +252,43 @@ public final class TranslationManager {
         mWorker.execute(() -> {
             List<String> result = new ArrayList<>(texts.size());
             List<String> misses = new ArrayList<>();
-            for (String text : texts) {
+            List<Integer> missPositions = new ArrayList<>();
+            for (int i = 0; i < texts.size(); i++) {
+                String text = texts.get(i);
                 String cached = mCache.get(engine.id(), target, text);
                 if (cached == null) {
                     misses.add(text);
+                    missPositions.add(i);
                     result.add(null);
                 } else {
                     result.add(cached);
                 }
             }
-            if (!misses.isEmpty()) {
+            int missIndex = 0;
+            while (missIndex < misses.size()) {
+                int end = chunkEnd(misses, missIndex);
+                List<String> chunk = misses.subList(missIndex, end);
+                List<String> translated = null;
                 try {
-                    List<String> translated = engine.translate(misses, target);
-                    int missIndex = 0;
-                    for (int i = 0; i < result.size(); i++) {
-                        if (result.get(i) == null) {
-                            String value = missIndex < translated.size() ? translated.get(missIndex) : null;
-                            String original = texts.get(i);
-                            result.set(i, value == null || value.isEmpty() ? original : value);
-                            if (value != null && !value.isEmpty()) {
-                                mCache.put(engine.id(), target, original, value);
-                            }
-                            missIndex++;
-                        }
+                    translated = translateChunk(engine, chunk, target);
+                    if (translated.size() != chunk.size()) {
+                        throw new IOException("translation batch size mismatch");
                     }
+                    recordHealth(true);
                 } catch (IOException | RuntimeException ignored) {
-                    for (int i = 0; i < result.size(); i++) {
-                        if (result.get(i) == null) {
-                            result.set(i, texts.get(i));
-                        }
-                    }
+                    recordHealth(false);
                 }
+                for (int chunkIndex = 0; chunkIndex < chunk.size(); chunkIndex++) {
+                    String original = chunk.get(chunkIndex);
+                    String value = translated != null ? translated.get(chunkIndex) : null;
+                    if (value == null || value.isEmpty()) {
+                        value = original;
+                    } else {
+                        mCache.put(engine.id(), target, original, value);
+                    }
+                    result.set(missPositions.get(missIndex + chunkIndex), value);
+                }
+                missIndex = end;
             }
             for (int i = 0; i < result.size(); i++) {
                 if (result.get(i) == null) {
@@ -272,6 +299,75 @@ public final class TranslationManager {
             mMain.post(() -> callback.onResult(texts, completed));
         });
     }
+
+    @NonNull
+    private static List<String> translateChunk(@NonNull TranslationEngine engine, @NonNull List<String> values,
+                                                @NonNull String target) throws IOException {
+        List<String> expanded = new ArrayList<>();
+        List<Integer> counts = new ArrayList<>();
+        for (String value : values) {
+            List<String> parts = splitText(value);
+            expanded.addAll(parts);
+            counts.add(parts.size());
+        }
+        List<String> translated = engine.translate(expanded, target);
+        if (translated.size() != expanded.size()) {
+            throw new IOException("translation chunk size mismatch");
+        }
+        List<String> result = new ArrayList<>(values.size());
+        int offset = 0;
+        for (int count : counts) {
+            StringBuilder merged = new StringBuilder();
+            for (int i = 0; i < count; i++) {
+                merged.append(translated.get(offset++));
+            }
+            result.add(merged.toString());
+        }
+        return result;
+    }
+
+    @NonNull
+    private static List<String> splitText(@NonNull String value) throws IOException {
+        if (value.length() <= MAX_TEXT_CHARS) {
+            return Collections.singletonList(value);
+        }
+        List<String> parts = new ArrayList<>();
+        int start = 0;
+        while (start < value.length()) {
+            int end = Math.min(value.length(), start + MAX_TEXT_CHARS);
+            if (end < value.length()) {
+                int split = value.lastIndexOf('\n', end);
+                if (split <= start + MAX_TEXT_CHARS / 2) {
+                    split = value.lastIndexOf(' ', end);
+                }
+                if (split > start + MAX_TEXT_CHARS / 2) {
+                    end = split + 1;
+                }
+            }
+            if (end <= start) {
+                throw new IOException("unable to split translation text");
+            }
+            parts.add(value.substring(start, end));
+            start = end;
+        }
+        return parts;
+    }
+
+    private static int chunkEnd(List<String> values, int start) {
+        int end = start;
+        int chars = 0;
+        while (end < values.size() && end - start < MAX_BATCH_TEXTS) {
+            String value = values.get(end);
+            int length = value != null ? value.length() : 0;
+            if (end > start && chars + length > MAX_BATCH_CHARS) {
+                break;
+            }
+            chars += length;
+            end++;
+        }
+        return Math.max(start + 1, end);
+    }
+
 
     public interface BatchCallback {
         void onResult(@NonNull List<String> originals, @NonNull List<String> translated);

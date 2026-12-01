@@ -50,7 +50,7 @@ public final class GoogleFreeEngine implements TranslationEngine {
                 .header("Accept", "application/json")
                 .header("User-Agent", "NewTube/translation")
                 .build();
-        try (Response response = mClient.newCall(request).execute()) {
+        try (Response response = TranslationNetwork.execute(mClient, request)) {
             if (!response.isSuccessful()) {
                 throw new IOException("translation HTTP " + response.code());
             }

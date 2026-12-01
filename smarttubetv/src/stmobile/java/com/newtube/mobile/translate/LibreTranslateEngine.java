@@ -62,7 +62,7 @@ public final class LibreTranslateEngine implements TranslationEngine {
                     .header("User-Agent", "NewTube/translation")
                     .post(RequestBody.create(JSON, payload.toString()))
                     .build();
-            try (Response response = mClient.newCall(request).execute()) {
+            try (Response response = TranslationNetwork.execute(mClient, request)) {
                 if (!response.isSuccessful()) {
                     throw new IOException("LibreTranslate HTTP " + response.code());
                 }

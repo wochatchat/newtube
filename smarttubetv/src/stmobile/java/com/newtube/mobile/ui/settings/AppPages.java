@@ -128,8 +128,25 @@ final class AppPages {
                 page -> showLibreUrlDialog(page, manager))
                 .enabledWhen(() -> manager.getEngine() == TranslationManager.ENGINE_LIBRE));
         rows.add(SettingsRow.note(context.getString(R.string.mobile_settings_translate_note)));
+        rows.add(SettingsRow.action(0, context.getString(R.string.mobile_settings_translate_health),
+                () -> healthSummary(context, manager),
+                page -> {
+                    manager.clearHealthStatus();
+                    page.rebuild();
+                }));
 
         return new SettingsPages.Page(context.getString(R.string.mobile_settings_translate), rows);
+    }
+
+    private static CharSequence healthSummary(Context context, TranslationManager manager) {
+        String status = manager.healthStatus();
+        if ("ok".equals(status)) {
+            return context.getString(R.string.mobile_settings_translate_health_ok);
+        }
+        if ("error".equals(status)) {
+            return context.getString(R.string.mobile_settings_translate_health_error);
+        }
+        return context.getString(R.string.mobile_settings_translate_health_unknown);
     }
 
     static String translationLanguageLabel(Context context, String language) {

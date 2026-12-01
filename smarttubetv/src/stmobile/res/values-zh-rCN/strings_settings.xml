@@ -287,6 +287,10 @@
     <string name="mobile_settings_translate_libre_url_not_set">未配置</string>
     <string name="mobile_settings_translate_libre_url_hint" translatable="false">http://192.168.1.10:5000</string>
     <string name="mobile_settings_translate_note">翻译失败时显示原文。翻译结果会缓存在手机上。</string>
+    <string name="mobile_settings_translate_health">引擎状态</string>
+    <string name="mobile_settings_translate_health_ok">上次请求成功；点击清除</string>
+    <string name="mobile_settings_translate_health_error">上次请求失败；点击清除</string>
+    <string name="mobile_settings_translate_health_unknown">尚未完成请求</string>
 
     <string name="mobile_settings_version">版本</string>
     <string name="mobile_settings_update_notify_summary">有新版本时通知你</string>

@@ -46,7 +46,7 @@ public final class DeepLEngine implements TranslationEngine {
                 .header("User-Agent", "NewTube/translation")
                 .post(form.build())
                 .build();
-        try (Response response = mClient.newCall(request).execute()) {
+        try (Response response = TranslationNetwork.execute(mClient, request)) {
             if (!response.isSuccessful()) {
                 throw new IOException("DeepL HTTP " + response.code());
             }
