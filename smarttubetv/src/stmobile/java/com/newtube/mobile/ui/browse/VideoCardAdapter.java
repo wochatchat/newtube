@@ -29,6 +29,9 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.utils.ClickbaitRemover;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * Touch video card adapter (port of the gist of
  * {@code com.liskovsoft.smartyoutubetv2.tv.presenter.VideoCardPresenter}, minus
@@ -54,8 +57,20 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         boolean onVideoLongClick(Video video);
     }
 
+    private interface TitleTranslationListener {
+        void onTranslated(Video video, String original, String translated);
+    }
+
+    private interface TitleTranslationResolver {
+        String resolve(Context context, Video video, String original);
+    }
+
     private final OnVideoClickListener mClickListener;
     private final OnVideoLongClickListener mLongClickListener;
+    @Nullable private Context mContext;
+    /** Translation results are keyed by video id and source title, so recycled rows stay stable. */
+    private final Map<String, String> mTranslatedTitles = new HashMap<>();
+    private final Map<String, String> mTranslationSources = new HashMap<>();
     /** NEWTUBE(feed-avatars): set = cards show their channel's avatar, and tapping it calls this. */
     private OnVideoClickListener mChannelClickListener;
     /** Held here; ChannelAvatars holds it weakly, so it goes away with this adapter. */
@@ -69,6 +84,81 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         super(DIFF_CALLBACK);
         mClickListener = clickListener;
         mLongClickListener = longClickListener;
+    }
+
+    @Override
+    public void onAttachedToRecyclerView(@NonNull RecyclerView recyclerView) {
+        super.onAttachedToRecyclerView(recyclerView);
+        mContext = recyclerView.getContext().getApplicationContext();
+        requestTitleTranslations(getCurrentList());
+    }
+
+    @Override
+    public void submitList(@Nullable java.util.List<Video> list) {
+        super.submitList(list);
+        requestTitleTranslations(list);
+    }
+
+    @Override
+    public void submitList(@Nullable java.util.List<Video> list, @Nullable Runnable commitCallback) {
+        super.submitList(list, commitCallback);
+        requestTitleTranslations(list);
+    }
+
+    private void requestTitleTranslations(@Nullable java.util.List<Video> videos) {
+        if (videos == null || videos.isEmpty()) {
+            return;
+        }
+        Context context = mContext;
+        if (context == null) {
+            // View holders retry when they bind before the first layout creates a holder.
+            return;
+        }
+        TranslationManager manager = TranslationManager.instance(context);
+        if (!manager.isEnabled()) {
+            return;
+        }
+        java.util.List<String> titles = new java.util.ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (Video video : videos) {
+            if (video == null || video.getTitle() == null || video.getTitle().trim().isEmpty()
+                    || !seen.add(video.getTitle())) {
+                continue;
+            }
+            titles.add(video.getTitle());
+        }
+        if (titles.isEmpty()) {
+            return;
+        }
+        final java.util.List<Video> requestedVideos = new java.util.ArrayList<>(videos);
+        manager.translate(titles, (originals, translated) -> {
+            // Save by each submitted video's stable key first. The callback can race the
+            // AsyncListDiffer commit, so relying on getCurrentList() here would lose fast results.
+            synchronized (mTranslatedTitles) {
+                for (Video video : requestedVideos) {
+                    if (video == null || video.getTitle() == null) {
+                        continue;
+                    }
+                    int titleIndex = originals.indexOf(video.getTitle());
+                    if (titleIndex < 0 || titleIndex >= translated.size()) {
+                        continue;
+                    }
+                    String value = translated.get(titleIndex);
+                    if (value != null && !value.equals(video.getTitle())) {
+                        String key = videoKey(video);
+                        mTranslationSources.put(key, video.getTitle());
+                        mTranslatedTitles.put(key, value);
+                    }
+                }
+            }
+            java.util.List<Video> current = getCurrentList();
+            for (int i = 0; i < current.size(); i++) {
+                Video video = current.get(i);
+                if (video != null && translatedTitle(context, video, video.getTitle()) != null) {
+                    notifyItemChanged(i, PAYLOAD_TRANSLATED);
+                }
+            }
+        });
     }
 
     private static final DiffUtil.ItemCallback<Video> DIFF_CALLBACK = new DiffUtil.ItemCallback<Video>() {
@@ -139,12 +229,13 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
     @NonNull
     @Override
     public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        mContext = parent.getContext().getApplicationContext();
         LayoutInflater inflater = LayoutInflater.from(parent.getContext());
         if (viewType == VIEW_TYPE_CHANNEL) {
             return new ChannelViewHolder(inflater.inflate(R.layout.item_mobile_channel_card, parent, false), mClickListener);
         }
         return new VideoViewHolder(inflater.inflate(R.layout.item_video_card, parent, false), mClickListener,
-                this::onTitleTranslated);
+                this::onTitleTranslated, this::translatedTitle);
     }
 
     @Override
@@ -200,13 +291,52 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
     /** NEWTUBE(feed-avatars): the card's channel avatar arrived or changed (ChannelAvatars). */
     private static final Object PAYLOAD_AVATAR = new Object();
 
-    private void onTitleTranslated(@NonNull String original) {
+    private void onTitleTranslated(@NonNull Video video, @NonNull String original,
+            @NonNull String translated) {
         java.util.List<Video> current = getCurrentList();
         for (int i = 0; i < current.size(); i++) {
-            if (original.equals(current.get(i).getTitle())) {
-                notifyItemChanged(i, PAYLOAD_TRANSLATED);
+            Video item = current.get(i);
+            if (sameVideo(item, video) && original.equals(item.getTitle())) {
+                String key = videoKey(item);
+                synchronized (mTranslatedTitles) {
+                    mTranslationSources.put(key, original);
+                    mTranslatedTitles.put(key, translated);
+                }
+                if (!original.equals(translated)) {
+                    notifyItemChanged(i, PAYLOAD_TRANSLATED);
+                }
+                return;
             }
         }
+    }
+
+    @Nullable
+    private String translatedTitle(@NonNull Context context, @NonNull Video video,
+            @NonNull String original) {
+        TranslationManager manager = TranslationManager.instance(context);
+        String cached = manager.cachedTranslation(original);
+        if (cached != null && !original.equals(cached)) {
+            return cached;
+        }
+        String key = videoKey(video);
+        synchronized (mTranslatedTitles) {
+            return original.equals(mTranslationSources.get(key)) ? mTranslatedTitles.get(key) : null;
+        }
+    }
+
+    private static boolean sameVideo(@Nullable Video left, @Nullable Video right) {
+        if (left == null || right == null) {
+            return false;
+        }
+        if (left.videoId != null || right.videoId != null) {
+            return left.videoId != null && left.videoId.equals(right.videoId);
+        }
+        return left.equals(right);
+    }
+
+    @NonNull
+    private static String videoKey(@NonNull Video video) {
+        return video.videoId != null ? "video:" + video.videoId : "title:" + video.getTitle();
     }
 
     @Override
@@ -237,19 +367,22 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         private final TextView mMeta;
         private final View mOverflow;
         private final ImageView mAvatar; // null on layouts without one
-        @Nullable private final java.util.function.Consumer<String> mTitleTranslated;
+        @Nullable private final TitleTranslationListener mTitleTranslated;
+        @Nullable private final TitleTranslationResolver mTitleResolver;
         private Video mVideo;
         private String mBoundThumbUrl;
         private String mBoundAvatarUrl;
 
         public VideoViewHolder(@NonNull View itemView, OnVideoClickListener clickListener) {
-            this(itemView, clickListener, null);
+            this(itemView, clickListener, null, null);
         }
 
         VideoViewHolder(@NonNull View itemView, OnVideoClickListener clickListener,
-                @Nullable java.util.function.Consumer<String> titleTranslated) {
+                @Nullable TitleTranslationListener titleTranslated,
+                @Nullable TitleTranslationResolver titleResolver) {
             super(itemView);
             mTitleTranslated = titleTranslated;
+            mTitleResolver = titleResolver;
 
             mThumbnail = itemView.findViewById(R.id.video_thumbnail);
             mThumbnailFrame = itemView.findViewById(R.id.video_thumbnail_frame);
@@ -333,22 +466,23 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
 
         private void applyTitle(Context context, Video video) {
             String original = video.getTitle();
-            TranslationManager manager = TranslationManager.instance(context);
-            String translated = original == null ? null : manager.cachedTranslation(original);
+            String translated = original == null || mTitleResolver == null
+                    ? null : mTitleResolver.resolve(context, video, original);
             mTitle.setText(translated != null ? translated : original);
-            if (original != null && !original.trim().isEmpty() && translated == null && mTitleTranslated != null) {
-                requestTitleTranslation(context, original);
+            if (original != null && !original.trim().isEmpty() && translated == null
+                    && mTitleTranslated != null) {
+                requestTitleTranslation(context, video, original);
             }
         }
 
-        private void requestTitleTranslation(Context context, String title) {
+        private void requestTitleTranslation(Context context, Video video, String title) {
             TranslationManager manager = TranslationManager.instance(context);
             if (!manager.isEnabled()) {
                 return;
             }
             manager.translate(title, (original, translated, fromCache) -> {
                 if (mTitleTranslated != null && !original.equals(translated)) {
-                    mTitleTranslated.accept(original);
+                    mTitleTranslated.onTranslated(video, original, translated);
                 }
             });
         }

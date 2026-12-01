@@ -89,7 +89,7 @@ public final class TranslationManager {
     }
 
     public boolean isEnabled() {
-        return mPrefs.getBoolean(KEY_ENABLED, false);
+        return mPrefs.getBoolean(KEY_ENABLED, true);
     }
 
     public void setEnabled(boolean enabled) {
