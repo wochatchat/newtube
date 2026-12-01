@@ -66,6 +66,8 @@
     <string name="mobile_comments_open_replies">打开回复</string>
     <string name="mobile_comments_copy">复制评论</string>
     <string name="mobile_comments_translate">翻译</string>
+    <string name="mobile_comments_translate_all">翻译已加载评论</string>
+    <string name="mobile_comments_already_translated">已加载的评论都已翻译</string>
     <string name="mobile_comments_hide_translation">隐藏翻译</string>
     <string name="mobile_comments_translating">正在翻译…</string>
     <string name="mobile_comments_translation_disabled">请先在设置中开启翻译</string>

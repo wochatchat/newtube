@@ -162,6 +162,7 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
     private final TextView mSortLabel;
     private final ImageView mSortChevron;
     private final View mBack;
+    private final View mTranslateAll;
     private final View mHairline;
     private final LinearProgressIndicator mProgress;
     private final RecyclerView mList;
@@ -283,6 +284,7 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         mSortLabel = layout.findViewById(R.id.comments_sort_label);
         mSortChevron = layout.findViewById(R.id.comments_sort_chevron);
         mBack = layout.findViewById(R.id.comments_back);
+        mTranslateAll = layout.findViewById(R.id.comments_translate_all);
         mHairline = layout.findViewById(R.id.comments_hairline);
         mProgress = layout.findViewById(R.id.comments_progress);
         mList = layout.findViewById(R.id.comments_list);
@@ -305,6 +307,7 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
 
         layout.setCallback(this);
         layout.findViewById(R.id.comments_close).setOnClickListener(v -> close());
+        mTranslateAll.setOnClickListener(v -> translateLoadedComments());
         mBack.setOnClickListener(v -> leaveReplies());
         mSort.setOnClickListener(v -> showSortMenu());
         ViewCompat.setAccessibilityPaneTitle(layout.getSheet(), activity.getString(R.string.mobile_comments_title));
@@ -1947,6 +1950,43 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
             }
             menu.dismiss();
         }
+    }
+
+    private void translateLoadedComments() {
+        if (mReleased || mPageTransition || !mTranslationManager.isEnabled()) {
+            if (!mTranslationManager.isEnabled()) {
+                MobileSnackbar.show(mActivity, R.string.mobile_comments_translation_disabled);
+            }
+            return;
+        }
+        CommentsAdapter adapter = mThreadParent != null ? mRepliesAdapter : mListAdapter;
+        List<CommentsAdapter.Entry> entries = adapter.snapshotEntries();
+        List<String> originals = new ArrayList<>();
+        List<CommentsAdapter.Entry> translatable = new ArrayList<>();
+        for (CommentsAdapter.Entry entry : entries) {
+            if (!TextUtils.isEmpty(entry.item.getMessage()) && !entry.hasTranslation()
+                    && !entry.isTranslationLoading()) {
+                entry.setTranslationLoading(true);
+                translatable.add(entry);
+                originals.add(entry.item.getMessage());
+            }
+        }
+        if (originals.isEmpty()) {
+            MobileSnackbar.show(mActivity, R.string.mobile_comments_already_translated);
+            return;
+        }
+        mTranslateAll.setEnabled(false);
+        adapter.notifyDataSetChanged();
+        mTranslationManager.translate(originals, (source, translated) -> {
+            if (mReleased) {
+                return;
+            }
+            for (int i = 0; i < translatable.size(); i++) {
+                translatable.get(i).setTranslatedText(translated.get(i));
+            }
+            mTranslateAll.setEnabled(true);
+            adapter.notifyDataSetChanged();
+        });
     }
 
     @Override

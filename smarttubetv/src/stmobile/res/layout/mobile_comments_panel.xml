@@ -130,6 +130,14 @@
                 </LinearLayout>
 
                 <ImageButton
+                    android:id="@+id/comments_translate_all"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/mobile_comments_translate_all"
+                    android:src="@drawable/ic_settings_translation" />
+
+                <ImageButton
                     android:id="@+id/comments_close"
                     android:layout_width="48dp"
                     android:layout_height="48dp"

@@ -245,6 +245,11 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         setFooter(footer);
     }
 
+    @NonNull
+    List<Entry> snapshotEntries() {
+        return new ArrayList<>(mItems);
+    }
+
     void setFooter(int footer) {
         if (mFooter == footer) {
             return;
