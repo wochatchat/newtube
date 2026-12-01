@@ -261,6 +261,33 @@
     <string name="mobile_settings_multi_profiles_summary">每个账号从默认值开始，各自保存自己的设置</string>
     <string name="mobile_settings_legacy_feeds">旧版内容源</string>
     <string name="mobile_settings_legacy_feeds_summary">以 YouTube TV 应用的方式加载订阅、频道和播放列表。如果这些内容加载为空，可以试试</string>
+    <!-- 翻译 -->
+    <string name="mobile_settings_translate">翻译</string>
+    <string name="mobile_settings_translate_on">正在翻译成%1$s</string>
+    <string name="mobile_settings_translate_switch">翻译视频标题</string>
+    <string name="mobile_settings_translate_switch_summary">自动翻译首页、列表和搜索结果中的标题</string>
+    <string name="mobile_settings_translate_language">翻译成</string>
+    <string name="mobile_settings_translate_system">跟随系统</string>
+    <string name="mobile_settings_translate_lang_zh">简体中文</string>
+    <string name="mobile_settings_translate_lang_en">英语</string>
+    <string name="mobile_settings_translate_lang_ja">日语</string>
+    <string name="mobile_settings_translate_lang_es">西班牙语</string>
+    <string name="mobile_settings_translate_lang_fr">法语</string>
+    <string name="mobile_settings_translate_lang_de">德语</string>
+    <string name="mobile_settings_translate_lang_ko">韩语</string>
+    <string name="mobile_settings_translate_engine">翻译引擎</string>
+    <string name="mobile_settings_translate_engine_google">内置（Google）</string>
+    <string name="mobile_settings_translate_engine_libre">自托管（LibreTranslate）</string>
+    <string name="mobile_settings_translate_engine_deepl">DeepL 免费版</string>
+    <string name="mobile_settings_translate_deepl_key">DeepL API 密钥</string>
+    <string name="mobile_settings_translate_deepl_key_set">已配置</string>
+    <string name="mobile_settings_translate_deepl_key_not_set">未配置</string>
+    <string name="mobile_settings_translate_deepl_key_hint" translatable="false">xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:fx</string>
+    <string name="mobile_settings_translate_libre_url">自托管地址</string>
+    <string name="mobile_settings_translate_libre_url_not_set">未配置</string>
+    <string name="mobile_settings_translate_libre_url_hint" translatable="false">http://192.168.1.10:5000</string>
+    <string name="mobile_settings_translate_note">翻译失败时显示原文。翻译结果会缓存在手机上。</string>
+
     <string name="mobile_settings_version">版本</string>
     <string name="mobile_settings_update_notify_summary">有新版本时通知你</string>
 </resources>

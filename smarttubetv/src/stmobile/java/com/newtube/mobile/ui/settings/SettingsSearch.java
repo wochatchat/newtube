@@ -101,6 +101,7 @@ final class SettingsSearch {
             {R.string.mobile_settings_multi_profiles, R.string.mobile_settings_search_kw_multi_profiles},
             {R.string.check_for_updates, R.string.mobile_settings_search_kw_updates},
             {R.string.diagnostic_log_send, R.string.mobile_settings_search_kw_diagnostic_log},
+            {R.string.mobile_settings_translate, R.string.mobile_settings_search_kw_translate},
     };
 
     /** One row that search can find. */

@@ -287,6 +287,33 @@
     <string name="mobile_settings_legacy_feeds">Older feeds</string>
     <string name="mobile_settings_legacy_feeds_summary">Loads Subscriptions, channels and playlists the way YouTube\'s TV app does. Try it if they come back empty</string>
 
+    <!-- Translation -->
+    <string name="mobile_settings_translate">Translation</string>
+    <string name="mobile_settings_translate_on">Translating to %1$s</string>
+    <string name="mobile_settings_translate_switch">Translate video titles</string>
+    <string name="mobile_settings_translate_switch_summary">Titles in feeds, lists and search results are translated automatically</string>
+    <string name="mobile_settings_translate_language">Translate to</string>
+    <string name="mobile_settings_translate_system">Follow system</string>
+    <string name="mobile_settings_translate_lang_zh">Simplified Chinese</string>
+    <string name="mobile_settings_translate_lang_en">English</string>
+    <string name="mobile_settings_translate_lang_ja">Japanese</string>
+    <string name="mobile_settings_translate_lang_es">Spanish</string>
+    <string name="mobile_settings_translate_lang_fr">French</string>
+    <string name="mobile_settings_translate_lang_de">German</string>
+    <string name="mobile_settings_translate_lang_ko">Korean</string>
+    <string name="mobile_settings_translate_engine">Translation engine</string>
+    <string name="mobile_settings_translate_engine_google">Built-in (Google)</string>
+    <string name="mobile_settings_translate_engine_libre">Self-hosted (LibreTranslate)</string>
+    <string name="mobile_settings_translate_engine_deepl">DeepL Free</string>
+    <string name="mobile_settings_translate_deepl_key">DeepL API key</string>
+    <string name="mobile_settings_translate_deepl_key_set">Configured</string>
+    <string name="mobile_settings_translate_deepl_key_not_set">Not configured</string>
+    <string name="mobile_settings_translate_deepl_key_hint" translatable="false">xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:fx</string>
+    <string name="mobile_settings_translate_libre_url">Self-hosted address</string>
+    <string name="mobile_settings_translate_libre_url_not_set">Not configured</string>
+    <string name="mobile_settings_translate_libre_url_hint" translatable="false">http://192.168.1.10:5000</string>
+    <string name="mobile_settings_translate_note">When translation fails, the original text is shown. Results are cached on this phone.</string>
+
     <!-- About -->
     <string name="mobile_settings_version">Version</string>
     <string name="mobile_settings_update_notify_summary">Tells you when a new version is out</string>

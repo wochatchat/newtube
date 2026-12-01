@@ -12,6 +12,7 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
@@ -22,6 +23,7 @@ import com.bumptech.glide.load.DecodeFormat;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.newtube.mobile.ui.common.ChannelAvatars;
 import com.newtube.mobile.ui.playback.PlayerTransitionBridge;
+import com.newtube.mobile.translate.TranslationManager;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.utils.ClickbaitRemover;
@@ -141,7 +143,8 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         if (viewType == VIEW_TYPE_CHANNEL) {
             return new ChannelViewHolder(inflater.inflate(R.layout.item_mobile_channel_card, parent, false), mClickListener);
         }
-        return new VideoViewHolder(inflater.inflate(R.layout.item_video_card, parent, false), mClickListener);
+        return new VideoViewHolder(inflater.inflate(R.layout.item_video_card, parent, false), mClickListener,
+                this::onTitleTranslated);
     }
 
     @Override
@@ -193,15 +196,25 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
 
     /** Marker payload for in-place item mutations (watch progress, DeArrow overrides). */
     private static final Object PAYLOAD_SYNC = new Object();
+    private static final Object PAYLOAD_TRANSLATED = new Object();
     /** NEWTUBE(feed-avatars): the card's channel avatar arrived or changed (ChannelAvatars). */
     private static final Object PAYLOAD_AVATAR = new Object();
+
+    private void onTitleTranslated(@NonNull String original) {
+        java.util.List<Video> current = getCurrentList();
+        for (int i = 0; i < current.size(); i++) {
+            if (original.equals(current.get(i).getTitle())) {
+                notifyItemChanged(i, PAYLOAD_TRANSLATED);
+            }
+        }
+    }
 
     @Override
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position,
             @NonNull java.util.List<Object> payloads) {
         if (!payloads.isEmpty() && holder instanceof VideoViewHolder) {
             VideoViewHolder card = (VideoViewHolder) holder;
-            if (payloads.contains(PAYLOAD_SYNC)) {
+            if (payloads.contains(PAYLOAD_SYNC) || payloads.contains(PAYLOAD_TRANSLATED)) {
                 card.bindPartial(getItem(position));
             }
             // A sync can also bring the card its channel (Video.sync after playback).
@@ -224,12 +237,19 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         private final TextView mMeta;
         private final View mOverflow;
         private final ImageView mAvatar; // null on layouts without one
+        @Nullable private final java.util.function.Consumer<String> mTitleTranslated;
         private Video mVideo;
         private String mBoundThumbUrl;
         private String mBoundAvatarUrl;
 
         public VideoViewHolder(@NonNull View itemView, OnVideoClickListener clickListener) {
+            this(itemView, clickListener, null);
+        }
+
+        VideoViewHolder(@NonNull View itemView, OnVideoClickListener clickListener,
+                @Nullable java.util.function.Consumer<String> titleTranslated) {
             super(itemView);
+            mTitleTranslated = titleTranslated;
 
             mThumbnail = itemView.findViewById(R.id.video_thumbnail);
             mThumbnailFrame = itemView.findViewById(R.id.video_thumbnail_frame);
@@ -274,7 +294,7 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
                         : context.getString(R.string.mobile_player_more));
             }
 
-            mTitle.setText(video.getTitle());
+            applyTitle(context, video);
 
             // "Channel · 1.2M views · 3 weeks ago" like YouTube; author-only when the
             // service didn't build the info line (e.g. some playlist rows).
@@ -297,7 +317,7 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
             mVideo = video;
             Context context = itemView.getContext();
 
-            mTitle.setText(video.getTitle());
+            applyTitle(context, video);
             CharSequence meta = video.getSecondTitle();
             mMeta.setText(meta == null || meta.length() == 0 ? video.getAuthor() : meta);
 
@@ -309,6 +329,28 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
             if (thumbnailUrl == null ? mBoundThumbUrl != null : !thumbnailUrl.equals(mBoundThumbUrl)) {
                 bindThumbnail(context, video);
             }
+        }
+
+        private void applyTitle(Context context, Video video) {
+            String original = video.getTitle();
+            TranslationManager manager = TranslationManager.instance(context);
+            String translated = original == null ? null : manager.cachedTranslation(original);
+            mTitle.setText(translated != null ? translated : original);
+            if (original != null && !original.trim().isEmpty() && translated == null && mTitleTranslated != null) {
+                requestTitleTranslation(context, original);
+            }
+        }
+
+        private void requestTitleTranslation(Context context, String title) {
+            TranslationManager manager = TranslationManager.instance(context);
+            if (!manager.isEnabled()) {
+                return;
+            }
+            manager.translate(title, (original, translated, fromCache) -> {
+                if (mTitleTranslated != null && !original.equals(translated)) {
+                    mTitleTranslated.accept(original);
+                }
+            });
         }
 
         private void bindBadge(Context context, Video video) {

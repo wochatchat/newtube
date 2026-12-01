@@ -1,6 +1,8 @@
 package com.newtube.mobile.ui.settings;
 
 import android.content.Context;
+import android.text.InputType;
+import android.widget.EditText;
 
 import androidx.annotation.NonNull;
 
@@ -25,6 +27,7 @@ import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
 import com.newtube.mobile.CardMenuMigration;
 import com.newtube.mobile.ui.common.MobileSnackbar;
 import com.newtube.mobile.ui.common.ThemeMode;
+import com.newtube.mobile.translate.TranslationManager;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -84,6 +87,119 @@ final class AppPages {
                 generalData::is24HourLocaleEnabled, generalData::set24HourLocaleEnabled).needsRestart());
 
         return new SettingsPages.Page(context.getString(R.string.mobile_settings_general), rows);
+    }
+
+    static SettingsPages.Page translation(Context context) {
+        List<SettingsRow> rows = new ArrayList<>();
+        TranslationManager manager = TranslationManager.instance(context);
+
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_translate_switch),
+                context.getString(R.string.mobile_settings_translate_switch_summary),
+                manager::isEnabled, manager::setEnabled));
+
+        rows.add(SettingsRow.<String>choice(context.getString(R.string.mobile_settings_translate_language))
+                .option(context.getString(R.string.mobile_settings_translate_system), "")
+                .option(context.getString(R.string.mobile_settings_translate_lang_zh), "zh-CN")
+                .option(context.getString(R.string.mobile_settings_translate_lang_en), "en")
+                .option(context.getString(R.string.mobile_settings_translate_lang_ja), "ja")
+                .option(context.getString(R.string.mobile_settings_translate_lang_es), "es")
+                .option(context.getString(R.string.mobile_settings_translate_lang_fr), "fr")
+                .option(context.getString(R.string.mobile_settings_translate_lang_de), "de")
+                .option(context.getString(R.string.mobile_settings_translate_lang_ko), "ko")
+                .bind(manager::getTargetLanguageSetting, manager::setTargetLanguage));
+
+        rows.add(SettingsRow.<Integer>choice(context.getString(R.string.mobile_settings_translate_engine))
+                .option(context.getString(R.string.mobile_settings_translate_engine_google), TranslationManager.ENGINE_GOOGLE)
+                .option(context.getString(R.string.mobile_settings_translate_engine_libre), TranslationManager.ENGINE_LIBRE)
+                .option(context.getString(R.string.mobile_settings_translate_engine_deepl), TranslationManager.ENGINE_DEEPL)
+                .bind(manager::getEngine, manager::setEngine));
+
+        rows.add(SettingsRow.action(0, context.getString(R.string.mobile_settings_translate_deepl_key),
+                () -> manager.getDeepLKey().isEmpty()
+                        ? context.getString(R.string.mobile_settings_translate_deepl_key_not_set)
+                        : context.getString(R.string.mobile_settings_translate_deepl_key_set),
+                page -> showDeepLKeyDialog(page, manager))
+                .enabledWhen(() -> manager.getEngine() == TranslationManager.ENGINE_DEEPL));
+
+        rows.add(SettingsRow.action(0, context.getString(R.string.mobile_settings_translate_libre_url),
+                () -> manager.getLibreUrl().isEmpty()
+                        ? context.getString(R.string.mobile_settings_translate_libre_url_not_set)
+                        : manager.getLibreUrl(),
+                page -> showLibreUrlDialog(page, manager))
+                .enabledWhen(() -> manager.getEngine() == TranslationManager.ENGINE_LIBRE));
+        rows.add(SettingsRow.note(context.getString(R.string.mobile_settings_translate_note)));
+
+        return new SettingsPages.Page(context.getString(R.string.mobile_settings_translate), rows);
+    }
+
+    static String translationLanguageLabel(Context context, String language) {
+        if (language == null || language.isEmpty()) {
+            return context.getString(R.string.mobile_settings_translate_system);
+        }
+        if ("zh-CN".equalsIgnoreCase(language)) {
+            return context.getString(R.string.mobile_settings_translate_lang_zh);
+        }
+        if ("en".equalsIgnoreCase(language)) {
+            return context.getString(R.string.mobile_settings_translate_lang_en);
+        }
+        if ("ja".equalsIgnoreCase(language)) {
+            return context.getString(R.string.mobile_settings_translate_lang_ja);
+        }
+        if ("es".equalsIgnoreCase(language)) {
+            return context.getString(R.string.mobile_settings_translate_lang_es);
+        }
+        if ("fr".equalsIgnoreCase(language)) {
+            return context.getString(R.string.mobile_settings_translate_lang_fr);
+        }
+        if ("de".equalsIgnoreCase(language)) {
+            return context.getString(R.string.mobile_settings_translate_lang_de);
+        }
+        if ("ko".equalsIgnoreCase(language)) {
+            return context.getString(R.string.mobile_settings_translate_lang_ko);
+        }
+        return language;
+    }
+
+    private static void showDeepLKeyDialog(@NonNull SettingsPageFragment page, TranslationManager manager) {
+        Context context = page.requireContext();
+        EditText input = new EditText(context);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        input.setHint(R.string.mobile_settings_translate_deepl_key_hint);
+        input.setText(manager.getDeepLKey());
+        input.setSelection(input.length());
+        int padding = Math.round(24 * context.getResources().getDisplayMetrics().density);
+        input.setPadding(padding, 0, padding, 0);
+        page.showDialog(new MaterialAlertDialogBuilder(context, R.style.MobileAlertDialog)
+                .setTitle(R.string.mobile_settings_translate_deepl_key)
+                .setView(input)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                    manager.setDeepLKey(input.getText().toString());
+                    page.rebuild();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show());
+    }
+
+    private static void showLibreUrlDialog(@NonNull SettingsPageFragment page, TranslationManager manager) {
+        Context context = page.requireContext();
+        EditText input = new EditText(context);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        input.setHint(R.string.mobile_settings_translate_libre_url_hint);
+        input.setText(manager.getLibreUrl());
+        input.setSelection(input.length());
+        int padding = Math.round(24 * context.getResources().getDisplayMetrics().density);
+        input.setPadding(padding, 0, padding, 0);
+        page.showDialog(new MaterialAlertDialogBuilder(context, R.style.MobileAlertDialog)
+                .setTitle(R.string.mobile_settings_translate_libre_url)
+                .setView(input)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                    manager.setLibreUrl(input.getText().toString());
+                    page.rebuild();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show());
     }
 
     /** The tab NewTube opens on: the enabled sections, then pinned channels and playlists. */

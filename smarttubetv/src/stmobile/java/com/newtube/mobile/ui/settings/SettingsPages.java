@@ -16,6 +16,7 @@ import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.newtube.mobile.ui.about.AboutShareRows;
 import com.newtube.mobile.ui.browse.AccountsSheet;
 import com.newtube.mobile.ui.common.ThemeMode;
+import com.newtube.mobile.translate.TranslationManager;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -41,6 +42,7 @@ public final class SettingsPages {
     public static final String FEEDS_TABS = "feeds_tabs";
     public static final String FEEDS_HIDDEN = "feeds_hidden";
     public static final String FEEDS_MENU = "feeds_menu";
+    public static final String TRANSLATION = "translation";
     public static final String PRIVACY = "privacy";
     public static final String PLAYBACK = "playback";
     public static final String QUALITY = "quality";
@@ -79,6 +81,8 @@ public final class SettingsPages {
                 return AppPages.hidden(context);
             case FEEDS_MENU:
                 return AppPages.videoMenu(context);
+            case TRANSLATION:
+                return AppPages.translation(context);
             case PRIVACY:
                 return AppPages.privacy(context);
             case PLAYBACK:
@@ -122,6 +126,8 @@ public final class SettingsPages {
                 .summary(() -> generalSummary(context)));
         rows.add(SettingsRow.page(R.drawable.ic_settings_feeds, context.getString(R.string.mobile_settings_feeds),
                 context.getString(R.string.mobile_settings_feeds_summary), FEEDS));
+        rows.add(SettingsRow.page(R.drawable.ic_settings_translation, context.getString(R.string.mobile_settings_translate),
+                () -> translationSummary(context), TRANSLATION));
         rows.add(SettingsRow.page(R.drawable.ic_settings_privacy, context.getString(R.string.mobile_settings_privacy),
                 context.getString(R.string.mobile_settings_privacy_summary), PRIVACY));
 
@@ -146,6 +152,15 @@ public final class SettingsPages {
                 versionLine(context), ABOUT));
 
         return new Page(context.getString(R.string.header_settings), rows);
+    }
+
+    private static CharSequence translationSummary(Context context) {
+        TranslationManager manager = TranslationManager.instance(context);
+        if (!manager.isEnabled()) {
+            return context.getString(R.string.mobile_settings_off);
+        }
+        return context.getString(R.string.mobile_settings_translate_on,
+                AppPages.translationLanguageLabel(context, manager.getTargetLanguage()));
     }
 
     /** "Dark theme · English" style: the two settings people come to General for. */
