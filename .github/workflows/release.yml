@@ -48,7 +48,7 @@ jobs:
     env:
       TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
       # SHA-256 of the certificate every NewTube release has been signed with.
-      EXPECTED_CERT: 2ef99d76edfad988ad17cdee8ba18c634e230fe1e3cb1fdc6cdb0249370a36c9
+      EXPECTED_CERT: 157b21913213bf1a966a7f5963917697c43da27de76c37c4da75937afdb877d8
       NDK_VERSION: 21.0.6113669   # smarttubetv/build.gradle ndkVersion (strips the .so files)
       CMDLINE_TOOLS_VERSION: "23.0"   # profgen; F-Droid's recipe installs the same version
     steps:
