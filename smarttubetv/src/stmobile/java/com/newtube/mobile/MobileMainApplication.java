@@ -20,7 +20,11 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.PlaybackPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.YTSignInPresenter;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
+import com.liskovsoft.sharedutils.helpers.MessageHelpers;
+import com.liskovsoft.sharedutils.locale.LocaleUpdater;
+import com.liskovsoft.sharedutils.locale.LocaleUtility;
 import com.liskovsoft.sharedutils.okhttp.OkHttpManager;
+import com.liskovsoft.sharedutils.prefs.GlobalPreferences;
 import com.liskovsoft.smartyoutubetv2.tv.ui.main.MainApplication;
 import com.liskovsoft.youtubeapi.app.AppServiceIntCached;
 import com.liskovsoft.youtubeapi.service.YouTubeMediaItemService;
@@ -77,6 +81,43 @@ public class MobileMainApplication extends MainApplication {
     private static final long TOKEN_WARMUP_FALLBACK_MS = 4_000;
     /** Held here: AppPrefs keeps its profile listeners weakly. */
     private PhoneOnlyPrefs mPhoneOnlyPrefs;
+    private boolean mTraditionalChinesePreferenceMigrated;
+
+    /**
+     * NEWTUBE(locale): zh-CN devices used to keep a stale zh_TW/zh_HK preference from the TV
+     * flavor. That preference wins over the system locale in LocaleUpdater and also becomes the
+     * InnerTube hl value. Migrate only when the current system locale is Simplified Chinese;
+     * explicit Traditional Chinese users on other system locales keep their choice.
+     */
+    private boolean migrateLegacyTraditionalChinesePreference() {
+        android.content.SharedPreferences migrations =
+                getSharedPreferences("newtube_migrations", MODE_PRIVATE);
+        if (migrations.getBoolean("traditional_chinese_locale_v1", false)) {
+            return false;
+        }
+
+        java.util.Locale systemLocale = LocaleUtility.getCurrentLocale(this);
+        String language = systemLocale.getLanguage();
+        String country = systemLocale.getCountry();
+        boolean simplifiedChineseSystem = "zh".equalsIgnoreCase(language)
+                && ("CN".equalsIgnoreCase(country) || "Hans".equalsIgnoreCase(systemLocale.getScript()));
+        if (!simplifiedChineseSystem) {
+            return false;
+        }
+
+        GlobalPreferences preferences = GlobalPreferences.instance(this);
+        String preferredLanguage = preferences.getPreferredLanguage();
+        boolean legacyTraditionalChinese = "zh_TW".equalsIgnoreCase(preferredLanguage)
+                || "zh_HK".equalsIgnoreCase(preferredLanguage);
+        migrations.edit().putBoolean("traditional_chinese_locale_v1", true).apply();
+        if (!legacyTraditionalChinese) {
+            return false;
+        }
+
+        preferences.setPreferredLanguage("zh_CN");
+        LocaleUpdater.clearCache();
+        return true;
+    }
     /**
      * NEWTUBE(token-warmup): the static switch. true = the BotGuard warm-up (and the WEB
      * enrichment that would build the WebView on its own) waits for the open in flight to show its
@@ -163,9 +204,24 @@ public class MobileMainApplication extends MainApplication {
         // TV default unchanged.
         PlayerData.setDefaultVideoFormatMax1080(true);
 
+        // LANGUAGE MIGRATION (mobile-only, one-shot): do this before MainApplication creates the
+        // first Activity. MotherActivity.attachBaseContext() reads LocaleUpdater's cache during
+        // cold launch, so migrating afterwards would leave the first screen in Traditional Chinese.
+        mTraditionalChinesePreferenceMigrated = migrateLegacyTraditionalChinesePreference();
+
         // Keep ALL existing TV init: Conscrypt, GlobalPreferences, multidex, the
         // global exception handler and every other View->Activity mapping.
         super.onCreate();
+
+        // The migration message uses the now-migrated context and is shown only once.
+        if (mTraditionalChinesePreferenceMigrated) {
+            android.content.SharedPreferences migrations =
+                    getSharedPreferences("newtube_migrations", MODE_PRIVATE);
+            if (!migrations.getBoolean("traditional_chinese_locale_notice_v1", false)) {
+                migrations.edit().putBoolean("traditional_chinese_locale_notice_v1", true).apply();
+                MessageHelpers.showLongMessage(this, R.string.mobile_locale_migrated_to_simplified);
+            }
+        }
 
         // Release-visible launch milestones + the "first frame drawn" hook used below.
         LaunchMilestones.install(this);

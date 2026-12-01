@@ -355,6 +355,7 @@
     <string name="sabr_vod_option">即使链接可用也优先 SABR（实验性；下一个 VOD）</string>
     <string name="sabr_vod_stopped">实验性 SABR 播放已停止。点播放重试，或在设置中禁用 SABR。</string>
     <string name="app_name" translatable="false">NewTube</string>
+    <string name="mobile_locale_migrated_to_simplified">已将之前保存的繁体中文偏好改为简体中文，以匹配系统语言。</string>
     <string name="mobile_about_repo_url" translatable="false">https://github.com/aleixrodriala/newtube</string>
     <string name="mobile_about_site_url" translatable="false">https://newtube.org/</string>
     <string name="mobile_card_go_to_channel">前往频道 %1$s</string>
