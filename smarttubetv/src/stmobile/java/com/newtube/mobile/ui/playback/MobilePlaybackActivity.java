@@ -8116,6 +8116,7 @@ public class MobilePlaybackActivity extends MobileActivity
 
     private void updateWatchDescriptionVisibility() {
         boolean hasTranslation = !TextUtils.isEmpty(mWatchDescriptionTranslation.getText())
+                && !TextUtils.equals(mWatchDescriptionTranslation.getText(), mWatchDescriptionSource)
                 && !mWatchDescriptionTranslationLoading;
         boolean translatedOnly = mTranslationManager.isDescriptionTranslatedOnly();
         boolean showTranslation = mDescriptionExpanded && hasTranslation;
