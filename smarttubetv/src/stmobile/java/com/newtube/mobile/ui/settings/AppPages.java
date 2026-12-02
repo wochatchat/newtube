@@ -101,6 +101,10 @@ final class AppPages {
                 context.getString(R.string.mobile_settings_translate_comments_original_summary),
                 manager::isCommentOriginalVisible, manager::setCommentOriginalVisible));
 
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_translate_description_only),
+                context.getString(R.string.mobile_settings_translate_description_only_summary),
+                manager::isDescriptionTranslatedOnly, manager::setDescriptionTranslatedOnly));
+
         rows.add(SettingsRow.<String>choice(context.getString(R.string.mobile_settings_translate_language))
                 .option(context.getString(R.string.mobile_settings_translate_system), "")
                 .option(context.getString(R.string.mobile_settings_translate_lang_zh), "zh-CN")

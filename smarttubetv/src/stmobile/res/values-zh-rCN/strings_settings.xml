@@ -268,6 +268,8 @@
     <string name="mobile_settings_translate_switch_summary">自动翻译首页、列表和搜索结果中的标题</string>
     <string name="mobile_settings_translate_comments_original">显示评论原文</string>
     <string name="mobile_settings_translate_comments_original_summary">在译文上方保留评论原文</string>
+    <string name="mobile_settings_translate_description_only">简介仅显示译文</string>
+    <string name="mobile_settings_translate_description_only_summary">有译文时隐藏简介原文</string>
     <string name="mobile_settings_translate_language">翻译成</string>
     <string name="mobile_settings_translate_system">跟随系统</string>
     <string name="mobile_settings_translate_lang_zh">简体中文</string>

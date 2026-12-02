@@ -1459,6 +1459,9 @@ public class MobilePlaybackActivity extends MobileActivity
     @Override
     protected void onResume() {
         super.onResume();
+        if (mWatchDescription != null && mWatchDescriptionTranslation != null) {
+            updateWatchDescriptionVisibility();
+        }
 
         PlayerTransitionBridge.LaunchSnapshot launch = PlayerTransitionBridge.take();
 
@@ -8107,8 +8110,18 @@ public class MobilePlaybackActivity extends MobileActivity
             }
             mWatchDescriptionTranslationLoading = false;
             mWatchDescriptionTranslation.setText(translated);
-            mWatchDescriptionTranslation.setVisibility(mDescriptionExpanded ? View.VISIBLE : View.GONE);
+            updateWatchDescriptionVisibility();
         });
+    }
+
+    private void updateWatchDescriptionVisibility() {
+        boolean hasTranslation = !TextUtils.isEmpty(mWatchDescriptionTranslation.getText())
+                && !mWatchDescriptionTranslationLoading;
+        boolean translatedOnly = mTranslationManager.isDescriptionTranslatedOnly();
+        boolean showTranslation = mDescriptionExpanded && hasTranslation;
+        boolean showOriginal = mDescriptionExpanded && (!translatedOnly || !hasTranslation);
+        mWatchDescription.setVisibility(showOriginal ? View.VISIBLE : View.GONE);
+        mWatchDescriptionTranslation.setVisibility(showTranslation ? View.VISIBLE : View.GONE);
     }
 
     private void toggleDescription() {
@@ -8124,9 +8137,7 @@ public class MobilePlaybackActivity extends MobileActivity
             androidx.transition.TransitionManager.beginDelayedTransition(content,
                     new androidx.transition.AutoTransition().setDuration(180));
         }
-        mWatchDescription.setVisibility(mDescriptionExpanded ? View.VISIBLE : View.GONE);
-        mWatchDescriptionTranslation.setVisibility(mDescriptionExpanded && !mWatchDescriptionTranslationLoading
-                && !TextUtils.isEmpty(mWatchDescriptionTranslation.getText()) ? View.VISIBLE : View.GONE);
+        updateWatchDescriptionVisibility();
         if (mDescriptionExpanded) {
             translateWatchDescriptionIfNeeded();
         }

@@ -38,6 +38,7 @@ public final class TranslationManager {
     private static final String KEY_LIBRE_URL = "libre_url";
     private static final String KEY_DEEPL_KEY = "deepl_key";
     private static final String KEY_COMMENT_ORIGINAL = "comment_original";
+    private static final String KEY_DESCRIPTION_TRANSLATED_ONLY = "description_translated_only";
     private static final int MAX_BATCH_TEXTS = 20;
     private static final int MAX_BATCH_CHARS = 12000;
     private static final int MAX_TEXT_CHARS = 4500;
@@ -104,6 +105,15 @@ public final class TranslationManager {
 
     public void setCommentOriginalVisible(boolean visible) {
         mPrefs.edit().putBoolean(KEY_COMMENT_ORIGINAL, visible).apply();
+    }
+
+    /** When true, a translated video description replaces its original after translation succeeds. */
+    public boolean isDescriptionTranslatedOnly() {
+        return mPrefs.getBoolean(KEY_DESCRIPTION_TRANSLATED_ONLY, true);
+    }
+
+    public void setDescriptionTranslatedOnly(boolean translatedOnly) {
+        mPrefs.edit().putBoolean(KEY_DESCRIPTION_TRANSLATED_ONLY, translatedOnly).apply();
     }
 
     /** Raw setting; an empty value means follow the device language. */
