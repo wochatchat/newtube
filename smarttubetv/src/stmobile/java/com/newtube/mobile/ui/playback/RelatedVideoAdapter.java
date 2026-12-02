@@ -25,7 +25,6 @@ import com.liskovsoft.smartyoutubetv2.common.utils.ClickbaitRemover;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.newtube.mobile.translate.TranslationManager;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -62,6 +61,7 @@ public class RelatedVideoAdapter extends ListAdapter<Video, RelatedVideoAdapter.
     private Context mContext;
     private final Map<String, String> mTranslatedTitles = new HashMap<>();
     private final Map<String, String> mTranslationSources = new HashMap<>();
+    private final Set<String> mTranslationRequests = new HashSet<>();
     @androidx.annotation.Nullable
     private final OnRelatedPressListener mPressListener;
     private final long mPressIntentMs;
@@ -117,61 +117,46 @@ public class RelatedVideoAdapter extends ListAdapter<Video, RelatedVideoAdapter.
     public void onAttachedToRecyclerView(@NonNull RecyclerView recyclerView) {
         super.onAttachedToRecyclerView(recyclerView);
         mContext = recyclerView.getContext().getApplicationContext();
-        requestTranslations(getCurrentList());
     }
 
     @Override
     public void submitList(@Nullable List<Video> list) {
         super.submitList(list);
-        requestTranslations(list);
     }
 
     @Override
     public void submitList(@Nullable List<Video> list, @Nullable Runnable commitCallback) {
         super.submitList(list, commitCallback);
-        requestTranslations(list);
     }
 
-    private void requestTranslations(@Nullable List<Video> videos) {
-        if (videos == null || videos.isEmpty()) {
-            return;
-        }
+    private void requestTranslationIfNeeded(@Nullable Video video, @Nullable String translated) {
         Context context = mContext;
-        if (context == null) {
+        if (context == null || video == null || translated != null || video.getTitle() == null
+                || video.getTitle().trim().isEmpty()) {
             return;
         }
         TranslationManager manager = TranslationManager.instance(context);
         if (!manager.isEnabled()) {
             return;
         }
-        List<String> titles = new ArrayList<>();
-        Set<String> seen = new HashSet<>();
-        for (Video video : videos) {
-            if (video != null && video.getTitle() != null && !video.getTitle().trim().isEmpty()
-                    && seen.add(video.getTitle())) {
-                titles.add(video.getTitle());
-            }
-        }
-        if (titles.isEmpty()) {
+        String key = videoKey(video);
+        String original = video.getTitle();
+        String requestKey = key + "\n" + original;
+        if (!mTranslationRequests.add(requestKey)) {
             return;
         }
-        final List<Video> requested = new ArrayList<>(videos);
-        manager.translate(titles, (originals, translated) -> {
-            for (Video video : requested) {
-                if (video == null || video.getTitle() == null) {
-                    continue;
-                }
-                int index = originals.indexOf(video.getTitle());
-                if (index >= 0 && index < translated.size()) {
-                    String value = translated.get(index);
-                    if (value != null && !value.equals(video.getTitle())) {
-                        String key = videoKey(video);
-                        mTranslationSources.put(key, video.getTitle());
-                        mTranslatedTitles.put(key, value);
-                    }
-                }
+        manager.translate(original, TranslationManager.PRIORITY_PREFETCH,
+                (source, result, fromCache) -> {
+            mTranslationRequests.remove(requestKey);
+            if (!original.equals(source) || result == null || result.equals(original)) {
+                return;
             }
-            notifyDataSetChanged();
+            mTranslationSources.put(key, original);
+            mTranslatedTitles.put(key, result);
+            int position = getCurrentList().indexOf(video);
+            if (position >= 0) {
+                notifyItemChanged(position);
+            }
         });
     }
 
@@ -205,6 +190,7 @@ public class RelatedVideoAdapter extends ListAdapter<Video, RelatedVideoAdapter.
         String translated = mContext == null || video == null ? null
                 : translatedTitle(mContext, video);
         holder.bind(video, isCurrent, translated);
+        requestTranslationIfNeeded(video, translated);
     }
 
     @Override

@@ -15,9 +15,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.PriorityBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 import okhttp3.OkHttpClient;
 
@@ -32,6 +33,12 @@ public final class TranslationManager {
     public static final int ENGINE_LIBRE = 1;
     public static final int ENGINE_DEEPL = 2;
 
+    /** Higher values are closer to the user's current reading action. */
+    public static final int PRIORITY_BACKGROUND = 10;
+    public static final int PRIORITY_PREFETCH = 30;
+    public static final int PRIORITY_VISIBLE = 60;
+    public static final int PRIORITY_INTERACTIVE = 100;
+
     private static final String KEY_ENABLED = "enabled";
     private static final String KEY_TARGET = "target_language";
     private static final String KEY_ENGINE = "engine";
@@ -45,6 +52,32 @@ public final class TranslationManager {
 
     private static final class Pending {
         final List<Callback> callbacks = new ArrayList<>();
+        Runnable work;
+        TranslationTask task;
+        int priority;
+    }
+
+    private static final class TranslationTask implements Runnable, Comparable<TranslationTask> {
+        final int priority;
+        final long sequence;
+        final Runnable work;
+
+        TranslationTask(int priority, long sequence, Runnable work) {
+            this.priority = priority;
+            this.sequence = sequence;
+            this.work = work;
+        }
+
+        @Override
+        public void run() {
+            work.run();
+        }
+
+        @Override
+        public int compareTo(@NonNull TranslationTask other) {
+            int byPriority = Integer.compare(other.priority, priority);
+            return byPriority != 0 ? byPriority : Long.compare(sequence, other.sequence);
+        }
     }
 
     private static volatile TranslationManager sInstance;
@@ -55,11 +88,14 @@ public final class TranslationManager {
     private final OkHttpClient mHttpClient;
     private final TranslationCache mCache;
     private final Map<String, Pending> mPending = new HashMap<>();
-    private final ExecutorService mWorker = Executors.newFixedThreadPool(2, r -> {
-        Thread thread = new Thread(r, "newtube-translation");
-        thread.setDaemon(true);
-        return thread;
-    });
+    private final AtomicLong mTaskSequence = new AtomicLong();
+    private final ThreadPoolExecutor mWorker = new ThreadPoolExecutor(
+            2, 2, 0L, TimeUnit.MILLISECONDS,
+            new PriorityBlockingQueue<>(), r -> {
+                Thread thread = new Thread(r, "newtube-translation");
+                thread.setDaemon(true);
+                return thread;
+            });
     private final Handler mMain = new Handler(Looper.getMainLooper());
 
     private TranslationManager(@NonNull Context context) {
@@ -184,8 +220,13 @@ public final class TranslationManager {
         return mCache.getMemory(engine.id(), getTargetLanguage(), text);
     }
 
-    /** Translates one string asynchronously. Disabled or blank input returns the original. */
+    /** Translates one string asynchronously at interactive priority. */
     public void translate(@NonNull String text, @NonNull Callback callback) {
+        translate(text, PRIORITY_INTERACTIVE, callback);
+    }
+
+    /** Translates one string asynchronously with a caller-selected priority. */
+    public void translate(@NonNull String text, int priority, @NonNull Callback callback) {
         if (!isEnabled() || text.trim().isEmpty()) {
             callback.onResult(text, text, true);
             return;
@@ -203,6 +244,12 @@ public final class TranslationManager {
             Pending pending = mPending.get(pendingKey);
             if (pending != null) {
                 pending.callbacks.add(callback);
+                if (priority > pending.priority && pending.task != null
+                        && mWorker.getQueue().remove(pending.task)) {
+                    pending.priority = priority;
+                    pending.task = new TranslationTask(priority, mTaskSequence.getAndIncrement(), pending.work);
+                    mWorker.execute(pending.task);
+                }
                 return;
             }
             pending = new Pending();
@@ -210,7 +257,9 @@ public final class TranslationManager {
             mPending.put(pendingKey, pending);
         }
         final Pending request = pendingFor(pendingKey);
-        mWorker.execute(() -> {
+        synchronized (mPending) {
+            request.priority = priority;
+            request.work = () -> {
             String translated = mCache.get(engine.id(), target, original);
             boolean fromCache = translated != null;
             if (translated == null) {
@@ -232,14 +281,24 @@ public final class TranslationManager {
             final String result = translated;
             final boolean resultFromCache = fromCache;
             mMain.post(() -> {
+                List<Callback> callbacks;
                 synchronized (mPending) {
-                    mPending.remove(pendingKey);
+                    Pending current = mPending.remove(pendingKey);
+                    callbacks = current != null
+                            ? new ArrayList<>(current.callbacks) : Collections.emptyList();
                 }
-                for (Callback item : request.callbacks) {
+                for (Callback item : callbacks) {
                     item.onResult(original, result, resultFromCache);
                 }
             });
-        });
+            };
+            request.task = new TranslationTask(priority, mTaskSequence.getAndIncrement(), request.work);
+            mWorker.execute(request.task);
+        }
+    }
+
+    private void submit(int priority, @NonNull Runnable work) {
+        mWorker.execute(new TranslationTask(priority, mTaskSequence.getAndIncrement(), work));
     }
 
     @NonNull
@@ -261,15 +320,39 @@ public final class TranslationManager {
         return mGoogleEngine;
     }
 
-    /** Batch translation preserves input order and splits large requests into safe chunks. */
+    /** Changes the priority of a queued single-text translation without adding another callback. */
+    public void reprioritize(@NonNull String text, int priority) {
+        if (text.trim().isEmpty()) {
+            return;
+        }
+        TranslationEngine engine = engine();
+        String key = engine.id() + "\\n" + getTargetLanguage() + "\\n" + text;
+        synchronized (mPending) {
+            Pending pending = mPending.get(key);
+            if (pending == null || pending.task == null || pending.priority == priority
+                    || !mWorker.getQueue().remove(pending.task)) {
+                return;
+            }
+            pending.priority = priority;
+            pending.task = new TranslationTask(priority, mTaskSequence.getAndIncrement(), pending.work);
+            mWorker.execute(pending.task);
+        }
+    }
+
+    /** Batch translation defaults to background priority. */
     public void translate(@NonNull List<String> texts, @NonNull BatchCallback callback) {
+        translate(texts, PRIORITY_BACKGROUND, callback);
+    }
+
+    /** Batch translation preserves input order and accepts a dynamic caller priority. */
+    public void translate(@NonNull List<String> texts, int priority, @NonNull BatchCallback callback) {
         if (!isEnabled() || texts.isEmpty()) {
             callback.onResult(texts, texts);
             return;
         }
         final String target = getTargetLanguage();
         final TranslationEngine engine = engine();
-        mWorker.execute(() -> {
+        submit(priority, () -> {
             List<String> result = new ArrayList<>(texts.size());
             List<String> misses = new ArrayList<>();
             List<Integer> missPositions = new ArrayList<>();

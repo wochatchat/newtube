@@ -8082,7 +8082,6 @@ public class MobilePlaybackActivity extends MobileActivity
             mWatchDescriptionTranslationLoading = false;
             mWatchDescriptionTranslation.setVisibility(View.GONE);
             mWatchDescriptionTranslation.setText(null);
-            requestWatchDescriptionTranslation(false);
         }
     }
 

@@ -362,6 +362,9 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
                 if (isActivePage(recyclerView)) {
                     updateHairline(true);
                 }
+                if (dy != 0 && isActivePage(recyclerView) && mLayout.isOpen()) {
+                    prefetchTranslationsAround(recyclerView);
+                }
                 if (dy > 0) {
                     maybeLoadMore(recyclerView);
                 }
@@ -597,6 +600,7 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
     public void onPanelOpened() {
         mBackCallback.setEnabled(true);
         mHost.onCommentsPanelShown(true);
+        prefetchTranslationsAround(activePage());
     }
 
     void close() {
@@ -686,6 +690,8 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         }
         mBackCallback.setEnabled(false);
         mHost.onCommentsPanelShown(false);
+        lowerPendingTranslationPriority(mListAdapter.snapshotEntries());
+        lowerPendingTranslationPriority(mRepliesAdapter.snapshotEntries());
         dismissSortMenu(false);
         dismissCommentMenu();
         closeComposer();
@@ -774,8 +780,11 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         pageAdapter.showFirstPage(feed.entries, feed.footer());
         autoTranslateEntries(pageAdapter, feed.entries);
         RecyclerView list = feed.replies ? mReplies : mList;
-        // A short first page (under a screenful) would never scroll to ask for more.
-        list.post(() -> maybeLoadMore(list));
+        // Let layout settle before choosing the visible translation window.
+        list.post(() -> {
+            prefetchTranslationsAround(list);
+            maybeLoadMore(list);
+        });
     }
 
     private void onFirstPageFailed(Feed feed, int generation, Throwable error) {
@@ -810,6 +819,41 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         hideState();
         replaceContent(mListAdapter, null, null, feed.entries, FIRST_PAGE_SKELETONS, CommentsAdapter.FOOTER_NONE);
         loadFirstPage(feed);
+    }
+
+    private void lowerPendingTranslationPriority(List<CommentsAdapter.Entry> entries) {
+        for (CommentsAdapter.Entry entry : entries) {
+            if (entry != null && entry.isTranslationLoading()) {
+                mTranslationManager.reprioritize(CommentsAdapter.translationSource(entry.item),
+                        TranslationManager.PRIORITY_BACKGROUND);
+            }
+        }
+    }
+
+    private void prefetchTranslationsAround(@NonNull RecyclerView list) {
+        if (!isOpen() || !mTranslationManager.isEnabled()) {
+            return;
+        }
+        LinearLayoutManager manager = (LinearLayoutManager) list.getLayoutManager();
+        if (manager == null) {
+            return;
+        }
+        CommentsAdapter adapter = list == mReplies ? mRepliesAdapter : mListAdapter;
+        int first = manager.findFirstVisibleItemPosition();
+        int last = manager.findLastVisibleItemPosition();
+        if (first < 0 || last < 0) {
+            return;
+        }
+        for (CommentsAdapter.Entry entry : adapter.snapshotEntries()) {
+            if (entry != null && entry.isTranslationLoading()) {
+                mTranslationManager.reprioritize(CommentsAdapter.translationSource(entry.item),
+                        TranslationManager.PRIORITY_PREFETCH);
+            }
+        }
+        autoTranslateEntries(adapter, adapter.entriesInWindow(first, last, 0),
+                TranslationManager.PRIORITY_VISIBLE);
+        autoTranslateEntries(adapter, adapter.entriesInWindow(last + 1, last + 8, 0),
+                TranslationManager.PRIORITY_PREFETCH);
     }
 
     private void maybeLoadMore(@Nullable RecyclerView list) {
@@ -1965,18 +2009,31 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
     }
 
     private void autoTranslateEntries(CommentsAdapter adapter, List<CommentsAdapter.Entry> entries) {
-        if (mReleased || !mTranslationManager.isEnabled() || entries == null || entries.isEmpty()) {
+        RecyclerView page = adapter == mRepliesAdapter ? mReplies : mList;
+        prefetchTranslationsAround(page);
+    }
+
+    private void autoTranslateEntries(CommentsAdapter adapter, List<CommentsAdapter.Entry> entries,
+                                     int priority) {
+        // Comments are prefetched while the watch page is playing, but they are not visible yet.
+        if (mReleased || !isOpen() || !mTranslationManager.isEnabled()
+                || entries == null || entries.isEmpty()) {
             return;
         }
         List<CommentsAdapter.Entry> pending = new ArrayList<>();
         List<String> sources = new ArrayList<>();
         Map<String, List<CommentsAdapter.Entry>> entriesBySource = new HashMap<>();
         for (CommentsAdapter.Entry entry : entries) {
-            if (entry == null || TextUtils.isEmpty(entry.item.getMessage())
-                    || entry.hasTranslation() || entry.isTranslationLoading()) {
+            if (entry == null || TextUtils.isEmpty(entry.item.getMessage()) || entry.hasTranslation()) {
                 continue;
             }
             String source = CommentsAdapter.translationSource(entry.item);
+            if (entry.isTranslationLoading()) {
+                if (priority >= TranslationManager.PRIORITY_VISIBLE) {
+                    mTranslationManager.reprioritize(source, priority);
+                }
+                continue;
+            }
             List<CommentsAdapter.Entry> same = entriesBySource.get(source);
             if (same == null) {
                 same = new ArrayList<>();
@@ -1984,28 +2041,27 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
                 pending.add(entry);
                 sources.add(source);
             }
-            entry.setTranslationLoading(true);
+            if (!entry.isTranslationLoading()) {
+                entry.setTranslationLoading(true);
+            }
             same.add(entry);
         }
         if (pending.isEmpty()) {
             return;
         }
         adapter.notifyDataSetChanged();
-        mTranslationManager.translate(sources, (originals, translated) -> {
-            if (mReleased) {
-                return;
-            }
-            for (int i = 0; i < pending.size() && i < translated.size(); i++) {
-                List<CommentsAdapter.Entry> same = entriesBySource.get(sources.get(i));
-                if (same == null) {
-                    continue;
+        for (String source : sources) {
+            List<CommentsAdapter.Entry> same = entriesBySource.get(source);
+            mTranslationManager.translate(source, priority, (original, translated, fromCache) -> {
+                if (mReleased || same == null) {
+                    return;
                 }
                 for (CommentsAdapter.Entry entry : same) {
-                    entry.setTranslatedText(translated.get(i));
+                    entry.setTranslatedText(translated);
                 }
-            }
-            adapter.notifyDataSetChanged();
-        });
+                adapter.notifyDataSetChanged();
+            });
+        }
     }
 
     private void translateLoadedComments() {
@@ -2037,7 +2093,8 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         }
         mTranslateAll.setEnabled(false);
         adapter.notifyDataSetChanged();
-        mTranslationManager.translate(protectedOriginals, (source, translated) -> {
+        mTranslationManager.translate(protectedOriginals, TranslationManager.PRIORITY_INTERACTIVE,
+                (source, translated) -> {
             if (mReleased) {
                 return;
             }

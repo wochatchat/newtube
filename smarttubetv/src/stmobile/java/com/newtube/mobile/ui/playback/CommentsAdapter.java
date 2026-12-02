@@ -378,6 +378,13 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         }
     }
 
+    /** Comments around the visible area, with a short look-ahead window for translation. */
+    List<Entry> entriesInWindow(int firstVisible, int lastVisible, int ahead) {
+        int start = Math.min(mItems.size(), Math.max(0, firstVisible - headerCount() - mSkeletons));
+        int end = Math.min(mItems.size(), Math.max(start, lastVisible - headerCount() - mSkeletons + 1 + ahead));
+        return new ArrayList<>(mItems.subList(start, end));
+    }
+
     /** Adapter position of the last comment (not a skeleton or footer), or -1. */
     int lastCommentPosition() {
         return mItems.isEmpty() ? -1 : headerCount() + mSkeletons + mItems.size() - 1;
