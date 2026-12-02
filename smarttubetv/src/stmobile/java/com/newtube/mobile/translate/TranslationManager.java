@@ -90,7 +90,7 @@ public final class TranslationManager {
     private final Map<String, Pending> mPending = new HashMap<>();
     private final AtomicLong mTaskSequence = new AtomicLong();
     private final ThreadPoolExecutor mWorker = new ThreadPoolExecutor(
-            2, 2, 0L, TimeUnit.MILLISECONDS,
+            4, 4, 0L, TimeUnit.MILLISECONDS,
             new PriorityBlockingQueue<>(), r -> {
                 Thread thread = new Thread(r, "newtube-translation");
                 thread.setDaemon(true);

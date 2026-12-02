@@ -2049,7 +2049,11 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         if (pending.isEmpty()) {
             return;
         }
-        adapter.notifyDataSetChanged();
+        for (List<CommentsAdapter.Entry> same : entriesBySource.values()) {
+            for (CommentsAdapter.Entry entry : same) {
+                adapter.notifyEntry(entry, null);
+            }
+        }
         for (String source : sources) {
             List<CommentsAdapter.Entry> same = entriesBySource.get(source);
             mTranslationManager.translate(source, priority, (original, translated, fromCache) -> {
@@ -2058,8 +2062,8 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
                 }
                 for (CommentsAdapter.Entry entry : same) {
                     entry.setTranslatedText(translated);
+                    adapter.notifyEntry(entry, null);
                 }
-                adapter.notifyDataSetChanged();
             });
         }
     }
