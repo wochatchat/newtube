@@ -95,6 +95,8 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
     private static final int NO_FAILURE = -1;
     private static final int FIRST_PAGE_SKELETONS = 6;
     private static final int REPLIES_SKELETONS = 3;
+    /** Keep the first few comments warm while the watch page is still collapsed. */
+    private static final int BACKGROUND_TRANSLATION_LIMIT = 8;
     /** Rows left below the last visible one when the next page is asked for. */
     private static final int PAGE_AHEAD = 5;
     private static final long SHARED_AXIS_MS = 300;
@@ -563,7 +565,22 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         Feed feed = mTop;
         if (feed != null && !feed.loaded && !feed.loading && feed.failure == NO_FAILURE) {
             loadFirstPage(feed);
+        } else if (feed != null && feed.loaded) {
+            // The rows may have arrived while the panel was closed. Warm only a small prefix so
+            // opening comments usually shows translations immediately without translating the
+            // entire feed in the background.
+            autoTranslateEntries(mListAdapter, limitedEntries(feed.entries, BACKGROUND_TRANSLATION_LIMIT),
+                    TranslationManager.PRIORITY_BACKGROUND, true);
         }
+    }
+
+    @NonNull
+    private static List<CommentsAdapter.Entry> limitedEntries(
+            @NonNull List<CommentsAdapter.Entry> entries, int limit) {
+        if (entries.size() <= limit) {
+            return new ArrayList<>(entries);
+        }
+        return new ArrayList<>(entries.subList(0, limit));
     }
 
     // ---------------------------------------------------------------------------------
@@ -766,6 +783,12 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         if (feed == pendingSortFeed()) {
             finishSortSwitch(feed);
             return;
+        }
+        // The watch page owns the first page fetch while the panel is closed. Translate only a
+        // small prefix here so the first comments shown later are already warm.
+        if (!feed.replies) {
+            autoTranslateEntries(mListAdapter, limitedEntries(feed.entries, BACKGROUND_TRANSLATION_LIMIT),
+                    TranslationManager.PRIORITY_BACKGROUND, true);
         }
         if (!isShown(feed)) {
             return;
@@ -2015,8 +2038,13 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
 
     private void autoTranslateEntries(CommentsAdapter adapter, List<CommentsAdapter.Entry> entries,
                                      int priority) {
+        autoTranslateEntries(adapter, entries, priority, false);
+    }
+
+    private void autoTranslateEntries(CommentsAdapter adapter, List<CommentsAdapter.Entry> entries,
+                                     int priority, boolean allowClosed) {
         // Comments are prefetched while the watch page is playing, but they are not visible yet.
-        if (mReleased || !isOpen() || !mTranslationManager.isEnabled()
+        if (mReleased || (!allowClosed && !isOpen()) || !mTranslationManager.isEnabled()
                 || entries == null || entries.isEmpty()) {
             return;
         }

@@ -8082,6 +8082,9 @@ public class MobilePlaybackActivity extends MobileActivity
             mWatchDescriptionTranslationLoading = false;
             mWatchDescriptionTranslation.setVisibility(View.GONE);
             mWatchDescriptionTranslation.setText(null);
+            // Keep the collapsed page warm. Expanding the description should reveal a completed
+            // translation instead of starting the request at the moment of the tap.
+            requestWatchDescriptionTranslation(false);
         }
     }
 
@@ -8091,18 +8094,30 @@ public class MobilePlaybackActivity extends MobileActivity
 
     private void requestWatchDescriptionTranslation(boolean showLoading) {
         if (!mTranslationManager.isEnabled() || TextUtils.isEmpty(mWatchDescriptionSource)
-                || mWatchDescriptionTranslationLoading
                 || !TextUtils.isEmpty(mWatchDescriptionTranslation.getText())) {
             return;
         }
         final String source = mWatchDescriptionSource;
+        if (mWatchDescriptionTranslationLoading) {
+            if (showLoading) {
+                mTranslationManager.reprioritize(source, TranslationManager.PRIORITY_INTERACTIVE);
+                if (mDescriptionExpanded) {
+                    mWatchDescriptionTranslation.setText(R.string.mobile_watch_description_translating);
+                    mWatchDescriptionTranslation.setVisibility(View.VISIBLE);
+                }
+            }
+            return;
+        }
         final String videoId = mWatchVideoId;
         mWatchDescriptionTranslationLoading = true;
         if (showLoading && mDescriptionExpanded) {
             mWatchDescriptionTranslation.setText(R.string.mobile_watch_description_translating);
             mWatchDescriptionTranslation.setVisibility(View.VISIBLE);
         }
-        mTranslationManager.translate(source, (original, translated, fromCache) -> {
+        mTranslationManager.translate(source,
+                showLoading ? TranslationManager.PRIORITY_INTERACTIVE
+                        : TranslationManager.PRIORITY_PREFETCH,
+                (original, translated, fromCache) -> {
             if (!TextUtils.equals(source, mWatchDescriptionSource)
                     || !TextUtils.equals(videoId, mWatchVideoId)) {
                 return;
