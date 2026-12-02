@@ -261,6 +261,8 @@ public class MobilePlaybackActivity extends MobileActivity
     private TextView mWatchDescription;
     private TextView mWatchDescriptionTranslation;
     private TranslationManager mTranslationManager;
+    private String mWatchTitleSource;
+    private boolean mWatchTitleTranslationLoading;
     private String mWatchDescriptionSource;
     private boolean mWatchDescriptionTranslationLoading;
     private View mWatchLike;
@@ -7776,7 +7778,7 @@ public class MobilePlaybackActivity extends MobileActivity
         // a bare Video (title lost) and the fetch that would repopulate it may die on a bad
         // network - keep the last-known-good text. A genuinely new video may reset to empty.
         if (isNewVideo || !TextUtils.isEmpty(item.getTitleFull())) {
-            mWatchTitle.setText(item.getTitleFull());
+            bindWatchTitle(item.getTitleFull());
         }
         updateDownloadPill();
         // Channel name has the same bare-reload-Video blanking problem as the title above.
@@ -7820,6 +7822,8 @@ public class MobilePlaybackActivity extends MobileActivity
     }
 
     private void resetWatchHeader() {
+        mWatchTitleSource = null;
+        mWatchTitleTranslationLoading = false;
         mDescriptionExpanded = false;
         mWatchDescription.setVisibility(View.GONE);
         mWatchDescription.setText(null);
@@ -7907,7 +7911,7 @@ public class MobilePlaybackActivity extends MobileActivity
             // bare error-reload Videos. Metadata carries the real title: use it to (re)populate,
             // and fill the controls title too if nothing is showing there.
             if (!TextUtils.isEmpty(metadata.getTitle())) {
-                setWatchTextFaded(mWatchTitle, metadata.getTitle());
+                bindWatchTitle(metadata.getTitle());
                 if (mTitleView != null && TextUtils.isEmpty(mTitleView.getText())) {
                     mTitleView.setText(metadata.getTitle());
                 }
@@ -8036,6 +8040,38 @@ public class MobilePlaybackActivity extends MobileActivity
         return TextUtils.isEmpty(text) || getString(R.string.mobile_watch_count_placeholder).contentEquals(text);
     }
 
+    private void bindWatchTitle(@Nullable String title) {
+        if (TextUtils.isEmpty(title)) {
+            return;
+        }
+        if (!TextUtils.equals(mWatchTitleSource, title)) {
+            mWatchTitleSource = title;
+            mWatchTitleTranslationLoading = false;
+            mWatchTitle.setText(title);
+            if (mTitleView != null) {
+                mTitleView.setText(title);
+            }
+            if (mTranslationManager.isEnabled()) {
+                mWatchTitleTranslationLoading = true;
+                final String source = title;
+                final String videoId = mWatchVideoId;
+                mTranslationManager.translate(source, (original, translated, fromCache) -> {
+                    if (!TextUtils.equals(source, mWatchTitleSource)
+                            || !TextUtils.equals(videoId, mWatchVideoId)) {
+                        return;
+                    }
+                    mWatchTitleTranslationLoading = false;
+                    if (!TextUtils.isEmpty(translated) && !source.equals(translated)) {
+                        mWatchTitle.setText(translated);
+                        if (mTitleView != null) {
+                            mTitleView.setText(translated);
+                        }
+                    }
+                });
+            }
+        }
+    }
+
     private void bindWatchDescription(@NonNull String description) {
         if (!TextUtils.equals(mWatchDescriptionSource, description)) {
             mWatchDescriptionSource = description;
@@ -8043,25 +8079,35 @@ public class MobilePlaybackActivity extends MobileActivity
             mWatchDescriptionTranslationLoading = false;
             mWatchDescriptionTranslation.setVisibility(View.GONE);
             mWatchDescriptionTranslation.setText(null);
+            requestWatchDescriptionTranslation(false);
         }
     }
 
     private void translateWatchDescriptionIfNeeded() {
+        requestWatchDescriptionTranslation(true);
+    }
+
+    private void requestWatchDescriptionTranslation(boolean showLoading) {
         if (!mTranslationManager.isEnabled() || TextUtils.isEmpty(mWatchDescriptionSource)
                 || mWatchDescriptionTranslationLoading
-                || mWatchDescriptionTranslation.getVisibility() == View.VISIBLE) {
+                || !TextUtils.isEmpty(mWatchDescriptionTranslation.getText())) {
             return;
         }
         final String source = mWatchDescriptionSource;
+        final String videoId = mWatchVideoId;
         mWatchDescriptionTranslationLoading = true;
-        mWatchDescriptionTranslation.setText(R.string.mobile_watch_description_translating);
-        mWatchDescriptionTranslation.setVisibility(View.VISIBLE);
+        if (showLoading && mDescriptionExpanded) {
+            mWatchDescriptionTranslation.setText(R.string.mobile_watch_description_translating);
+            mWatchDescriptionTranslation.setVisibility(View.VISIBLE);
+        }
         mTranslationManager.translate(source, (original, translated, fromCache) -> {
-            if (!TextUtils.equals(source, mWatchDescriptionSource)) {
+            if (!TextUtils.equals(source, mWatchDescriptionSource)
+                    || !TextUtils.equals(videoId, mWatchVideoId)) {
                 return;
             }
             mWatchDescriptionTranslationLoading = false;
             mWatchDescriptionTranslation.setText(translated);
+            mWatchDescriptionTranslation.setVisibility(mDescriptionExpanded ? View.VISIBLE : View.GONE);
         });
     }
 

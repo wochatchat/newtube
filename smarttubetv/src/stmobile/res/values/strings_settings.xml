@@ -292,6 +292,8 @@
     <string name="mobile_settings_translate_on">Translating to %1$s</string>
     <string name="mobile_settings_translate_switch">Translate video titles</string>
     <string name="mobile_settings_translate_switch_summary">Titles in feeds, lists and search results are translated automatically</string>
+    <string name="mobile_settings_translate_comments_original">Show original comment text</string>
+    <string name="mobile_settings_translate_comments_original_summary">Keep the original above the translated comment</string>
     <string name="mobile_settings_translate_language">Translate to</string>
     <string name="mobile_settings_translate_system">Follow system</string>
     <string name="mobile_settings_translate_lang_zh">Simplified Chinese</string>

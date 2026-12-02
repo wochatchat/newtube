@@ -7,6 +7,10 @@ import org.json.JSONArray;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -21,6 +25,11 @@ public final class GoogleFreeEngine implements TranslationEngine {
     private static final String ENDPOINT = "https://translate.googleapis.com/translate_a/single";
     private static final int MAX_TEXT_LENGTH = 4500;
     private final OkHttpClient mClient;
+    private final ExecutorService mWorkers = Executors.newFixedThreadPool(4, r -> {
+        Thread thread = new Thread(r, "newtube-google-translation");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     public GoogleFreeEngine(@NonNull OkHttpClient client) {
         mClient = client;
@@ -29,9 +38,31 @@ public final class GoogleFreeEngine implements TranslationEngine {
     @NonNull
     @Override
     public List<String> translate(@NonNull List<String> texts, @NonNull String targetLanguage) throws IOException {
-        List<String> result = new ArrayList<>(texts.size());
+        if (texts.size() <= 1) {
+            List<String> result = new ArrayList<>(texts.size());
+            for (String text : texts) {
+                result.add(translateOne(text, targetLanguage));
+            }
+            return result;
+        }
+        List<Future<String>> futures = new ArrayList<>(texts.size());
         for (String text : texts) {
-            result.add(translateOne(text, targetLanguage));
+            futures.add(mWorkers.submit(() -> translateOne(text, targetLanguage)));
+        }
+        List<String> result = new ArrayList<>(texts.size());
+        for (Future<String> future : futures) {
+            try {
+                result.add(future.get());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("translation interrupted", e);
+            } catch (ExecutionException e) {
+                Throwable cause = e.getCause();
+                if (cause instanceof IOException) {
+                    throw (IOException) cause;
+                }
+                throw new IOException("translation request failed", cause);
+            }
         }
         return result;
     }

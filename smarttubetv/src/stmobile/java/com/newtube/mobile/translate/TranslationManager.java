@@ -37,6 +37,7 @@ public final class TranslationManager {
     private static final String KEY_ENGINE = "engine";
     private static final String KEY_LIBRE_URL = "libre_url";
     private static final String KEY_DEEPL_KEY = "deepl_key";
+    private static final String KEY_COMMENT_ORIGINAL = "comment_original";
     private static final int MAX_BATCH_TEXTS = 20;
     private static final int MAX_BATCH_CHARS = 12000;
     private static final int MAX_TEXT_CHARS = 4500;
@@ -94,6 +95,15 @@ public final class TranslationManager {
 
     public void setEnabled(boolean enabled) {
         mPrefs.edit().putBoolean(KEY_ENABLED, enabled).apply();
+    }
+
+    /** When true, translated comments keep the original text above them. */
+    public boolean isCommentOriginalVisible() {
+        return mPrefs.getBoolean(KEY_COMMENT_ORIGINAL, false);
+    }
+
+    public void setCommentOriginalVisible(boolean visible) {
+        mPrefs.edit().putBoolean(KEY_COMMENT_ORIGINAL, visible).apply();
     }
 
     /** Raw setting; an empty value means follow the device language. */

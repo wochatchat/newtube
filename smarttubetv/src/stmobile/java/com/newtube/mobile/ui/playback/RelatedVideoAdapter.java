@@ -11,6 +11,7 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
@@ -22,6 +23,14 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.utils.ClickbaitRemover;
 import com.liskovsoft.smartyoutubetv2.tv.R;
+import com.newtube.mobile.translate.TranslationManager;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Compact single-column "up next / related" list adapter for the watch page
@@ -49,6 +58,10 @@ public class RelatedVideoAdapter extends ListAdapter<Video, RelatedVideoAdapter.
     }
 
     private final OnRelatedClickListener mClickListener;
+    @Nullable
+    private Context mContext;
+    private final Map<String, String> mTranslatedTitles = new HashMap<>();
+    private final Map<String, String> mTranslationSources = new HashMap<>();
     @androidx.annotation.Nullable
     private final OnRelatedPressListener mPressListener;
     private final long mPressIntentMs;
@@ -100,6 +113,82 @@ public class RelatedVideoAdapter extends ListAdapter<Video, RelatedVideoAdapter.
         }
     };
 
+    @Override
+    public void onAttachedToRecyclerView(@NonNull RecyclerView recyclerView) {
+        super.onAttachedToRecyclerView(recyclerView);
+        mContext = recyclerView.getContext().getApplicationContext();
+        requestTranslations(getCurrentList());
+    }
+
+    @Override
+    public void submitList(@Nullable List<Video> list) {
+        super.submitList(list);
+        requestTranslations(list);
+    }
+
+    @Override
+    public void submitList(@Nullable List<Video> list, @Nullable Runnable commitCallback) {
+        super.submitList(list, commitCallback);
+        requestTranslations(list);
+    }
+
+    private void requestTranslations(@Nullable List<Video> videos) {
+        if (videos == null || videos.isEmpty()) {
+            return;
+        }
+        Context context = mContext;
+        if (context == null) {
+            return;
+        }
+        TranslationManager manager = TranslationManager.instance(context);
+        if (!manager.isEnabled()) {
+            return;
+        }
+        List<String> titles = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (Video video : videos) {
+            if (video != null && video.getTitle() != null && !video.getTitle().trim().isEmpty()
+                    && seen.add(video.getTitle())) {
+                titles.add(video.getTitle());
+            }
+        }
+        if (titles.isEmpty()) {
+            return;
+        }
+        final List<Video> requested = new ArrayList<>(videos);
+        manager.translate(titles, (originals, translated) -> {
+            for (Video video : requested) {
+                if (video == null || video.getTitle() == null) {
+                    continue;
+                }
+                int index = originals.indexOf(video.getTitle());
+                if (index >= 0 && index < translated.size()) {
+                    String value = translated.get(index);
+                    if (value != null && !value.equals(video.getTitle())) {
+                        String key = videoKey(video);
+                        mTranslationSources.put(key, video.getTitle());
+                        mTranslatedTitles.put(key, value);
+                    }
+                }
+            }
+            notifyDataSetChanged();
+        });
+    }
+
+    private String translatedTitle(Context context, Video video) {
+        String original = video.getTitle();
+        String cached = TranslationManager.instance(context).cachedTranslation(original);
+        if (cached != null && !cached.equals(original)) {
+            return cached;
+        }
+        String key = videoKey(video);
+        return original.equals(mTranslationSources.get(key)) ? mTranslatedTitles.get(key) : null;
+    }
+
+    private static String videoKey(Video video) {
+        return video.videoId != null ? video.videoId : "title:" + video.getTitle();
+    }
+
     @NonNull
     @Override
     public RelatedViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -113,7 +202,9 @@ public class RelatedVideoAdapter extends ListAdapter<Video, RelatedVideoAdapter.
         Video video = getItem(position);
         boolean isCurrent = mCurrentVideoId != null && video != null
                 && mCurrentVideoId.equals(video.videoId);
-        holder.bind(video, isCurrent);
+        String translated = mContext == null || video == null ? null
+                : translatedTitle(mContext, video);
+        holder.bind(video, isCurrent, translated);
     }
 
     @Override
@@ -171,11 +262,10 @@ public class RelatedVideoAdapter extends ListAdapter<Video, RelatedVideoAdapter.
             }
         }
 
-        void bind(Video video, boolean isCurrent) {
+        void bind(Video video, boolean isCurrent, @Nullable String translated) {
             mVideo = video;
             Context context = itemView.getContext();
-
-            mTitle.setText(video.getTitle());
+            mTitle.setText(translated != null ? translated : video.getTitle());
 
             // Single subtitle line = "Channel • views • date" (Video.getSecondTitle()). Previously the
             // channel showed twice - once as its own byline (getAuthor(), which is just the channel token

@@ -302,6 +302,9 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         mRepliesAdapter = new CommentsAdapter(this);
         mListAdapter.setCompose(R.string.mobile_comments_add_hint);
         mRepliesAdapter.setCompose(R.string.mobile_comments_reply_hint);
+        boolean showOriginal = mTranslationManager.isCommentOriginalVisible();
+        mListAdapter.setShowOriginalWithTranslation(showOriginal);
+        mRepliesAdapter.setShowOriginalWithTranslation(showOriginal);
         setUpList(mList, mListAdapter);
         setUpList(mReplies, mRepliesAdapter);
 
@@ -565,6 +568,8 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
     // ---------------------------------------------------------------------------------
 
     void open() {
+        mListAdapter.setShowOriginalWithTranslation(mTranslationManager.isCommentOriginalVisible());
+        mRepliesAdapter.setShowOriginalWithTranslation(mTranslationManager.isCommentOriginalVisible());
         Feed feed = currentFeed();
         if (feed == null || mLayout.isOpen() || mReleased) {
             return;
@@ -765,7 +770,9 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
             return;
         }
         hideState();
-        adapterFor(feed).showFirstPage(feed.entries, feed.footer());
+        CommentsAdapter pageAdapter = adapterFor(feed);
+        pageAdapter.showFirstPage(feed.entries, feed.footer());
+        autoTranslateEntries(pageAdapter, feed.entries);
         RecyclerView list = feed.replies ? mReplies : mList;
         // A short first page (under a screenful) would never scroll to ask for more.
         list.post(() -> maybeLoadMore(list));
@@ -850,7 +857,9 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
                     feed.nextKey = feed.emptyPages >= 3 ? null : nextKey(group, key);
                     feed.entries.addAll(more);
                     if (isShown(feed)) {
-                        adapterFor(feed).append(more, feed.footer());
+                        CommentsAdapter pageAdapter = adapterFor(feed);
+                        pageAdapter.append(more, feed.footer());
+                        autoTranslateEntries(pageAdapter, more);
                         // Still short of the end of the screen: no scroll will come to ask for more.
                         RecyclerView list = feed.replies ? mReplies : mList;
                         list.post(() -> maybeLoadMore(list));
@@ -959,6 +968,7 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
             } else {
                 hideState();
                 replaceContent(mListAdapter, null, null, feed.entries, 0, feed.footer());
+                autoTranslateEntries(mListAdapter, feed.entries);
             }
         } else if (feed.failure != NO_FAILURE && !feed.loading) {
             replaceContent(mListAdapter, null, null, feed.entries, 0, CommentsAdapter.FOOTER_NONE);
@@ -1730,9 +1740,10 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
                 }
             }
             Feed shown = currentFeed();
-            if (mThreadParent == null && shown != null && shown.loaded && !mSortPending && !mListSwapping) {
+            if (shown != null && shown.loaded && !mSortPending && !mListSwapping) {
                 hideState();
                 mListAdapter.insertAtTop(entry);
+                autoTranslateEntries(mListAdapter, Collections.singletonList(entry));
                 mList.scrollToPosition(0);
             }
             MobileSnackbar.show(mActivity, R.string.mobile_comments_posted);
@@ -1756,6 +1767,7 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
             if (mThread != null && mThread.loaded) {
                 mThread.entries.add(0, reply);
                 mRepliesAdapter.insertAtTop(reply);
+                autoTranslateEntries(mRepliesAdapter, Collections.singletonList(reply));
                 mReplies.scrollToPosition(0);
             } // still loading: the first page takes it (postedFor)
             MobileSnackbar.show(mActivity, R.string.mobile_comments_reply_posted);
@@ -1950,6 +1962,50 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
             }
             menu.dismiss();
         }
+    }
+
+    private void autoTranslateEntries(CommentsAdapter adapter, List<CommentsAdapter.Entry> entries) {
+        if (mReleased || !mTranslationManager.isEnabled() || entries == null || entries.isEmpty()) {
+            return;
+        }
+        List<CommentsAdapter.Entry> pending = new ArrayList<>();
+        List<String> sources = new ArrayList<>();
+        Map<String, List<CommentsAdapter.Entry>> entriesBySource = new HashMap<>();
+        for (CommentsAdapter.Entry entry : entries) {
+            if (entry == null || TextUtils.isEmpty(entry.item.getMessage())
+                    || entry.hasTranslation() || entry.isTranslationLoading()) {
+                continue;
+            }
+            String source = CommentsAdapter.translationSource(entry.item);
+            List<CommentsAdapter.Entry> same = entriesBySource.get(source);
+            if (same == null) {
+                same = new ArrayList<>();
+                entriesBySource.put(source, same);
+                pending.add(entry);
+                sources.add(source);
+            }
+            entry.setTranslationLoading(true);
+            same.add(entry);
+        }
+        if (pending.isEmpty()) {
+            return;
+        }
+        adapter.notifyDataSetChanged();
+        mTranslationManager.translate(sources, (originals, translated) -> {
+            if (mReleased) {
+                return;
+            }
+            for (int i = 0; i < pending.size() && i < translated.size(); i++) {
+                List<CommentsAdapter.Entry> same = entriesBySource.get(sources.get(i));
+                if (same == null) {
+                    continue;
+                }
+                for (CommentsAdapter.Entry entry : same) {
+                    entry.setTranslatedText(translated.get(i));
+                }
+            }
+            adapter.notifyDataSetChanged();
+        });
     }
 
     private void translateLoadedComments() {

@@ -103,6 +103,7 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         @Nullable
         private String mTranslatedText;
         private boolean mTranslationLoading;
+        private boolean mShowOriginalWithTranslation;
 
         Entry(CommentItem item, boolean isReply) {
             this.item = item;
@@ -158,6 +159,14 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             mTranslationLoading = false;
             mTranslatedText = TextUtils.equals(item.getMessage(), translatedText) ? null : translatedText;
         }
+
+        void setShowOriginalWithTranslation(boolean show) {
+            mShowOriginalWithTranslation = show;
+        }
+
+        boolean isShowOriginalWithTranslation() {
+            return mShowOriginalWithTranslation;
+        }
     }
 
     static final int FOOTER_NONE = 0;
@@ -192,6 +201,7 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     private int mComposeHint;
     @Nullable
     private String mComposePhoto;
+    private boolean mShowOriginalWithTranslation;
 
     CommentsAdapter(Listener listener) {
         mListener = listener;
@@ -207,7 +217,13 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                     int skeletons, int footer) {
         mParent = parent;
         mParentLabel = parentLabel;
+        if (parent != null) {
+            parent.setShowOriginalWithTranslation(mShowOriginalWithTranslation);
+        }
         mItems.clear();
+        for (Entry entry : items) {
+            entry.setShowOriginalWithTranslation(mShowOriginalWithTranslation);
+        }
         mItems.addAll(items);
         mSkeletons = items.isEmpty() ? skeletons : 0;
         mFooter = footer;
@@ -226,6 +242,9 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         if (oldItems > 0) {
             mItems.clear();
             notifyItemRangeRemoved(start, oldItems);
+        }
+        for (Entry entry : items) {
+            entry.setShowOriginalWithTranslation(mShowOriginalWithTranslation);
         }
         mItems.addAll(items);
         notifyItemRangeInserted(start, items.size());
@@ -312,6 +331,7 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
 
     /** A comment the person just posted: first, under the header rows. */
     void insertAtTop(Entry entry) {
+        entry.setShowOriginalWithTranslation(mShowOriginalWithTranslation);
         mItems.add(0, entry);
         notifyItemInserted(headerCount() + mSkeletons);
     }
@@ -334,6 +354,17 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             mCreatorHandle = handle;
             notifyItemRangeChanged(0, getItemCount());
         }
+    }
+
+    void setShowOriginalWithTranslation(boolean show) {
+        mShowOriginalWithTranslation = show;
+        for (Entry entry : mItems) {
+            entry.setShowOriginalWithTranslation(show);
+        }
+        if (mParent != null) {
+            mParent.setShowOriginalWithTranslation(show);
+        }
+        notifyItemRangeChanged(0, getItemCount());
     }
 
     void notifyEntry(Entry entry, @Nullable Object payload) {
@@ -656,8 +687,10 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             if (entry.mText == null) {
                 entry.mText = buildText(item, mListener, mLinkColor);
             }
+            boolean showOriginal = entry.isShowOriginalWithTranslation();
             mMessage.setText(entry.mText);
-            mMessage.setVisibility(TextUtils.isEmpty(entry.mText) ? View.GONE : View.VISIBLE);
+            mMessage.setVisibility(TextUtils.isEmpty(entry.mText) || (!showOriginal && entry.hasTranslation())
+                    ? View.GONE : View.VISIBLE);
             mMessage.setExpanded(mIsParent || entry.expanded, false);
             if (entry.isTranslationLoading()) {
                 mTranslation.setText(R.string.mobile_comments_translating);
