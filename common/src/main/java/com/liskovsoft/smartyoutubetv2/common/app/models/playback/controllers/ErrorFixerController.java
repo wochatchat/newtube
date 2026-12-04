@@ -175,7 +175,8 @@ public class ErrorFixerController extends BasePlayerController implements OnLong
         // two paths that have actual evidence for it (a 429/500 on the subtitle renderer and
         // ERROR_TYPE_RENDERER/RENDERER_INDEX_SUBTITLE). A long stall now falls through to the
         // quality rescue below, which is what a starved link actually needs.
-        } else if (!getPlayerTweaksData().isNetworkErrorFixingDisabled()) {
+        } else if (!getPlayerTweaksData().isNetworkErrorFixingDisabled()
+                && (getPlayer() == null || !getPlayer().isVideoQualityFixed())) {
             //if (!isFasterDataSourceEnabled()) {
             //    enableFasterDataSource();
             //    restartEngine();
@@ -504,8 +505,10 @@ public class ErrorFixerController extends BasePlayerController implements OnLong
             disableSubtitles();
             restartEngine = false;
         } else if (type == PlayerEventListener.ERROR_TYPE_RENDERER && rendererIndex == PlayerEventListener.RENDERER_INDEX_VIDEO) {
-            getPlayerData().setTempVideoFormat(FormatItem.VIDEO_FHD_AVC_30);
-            mVideoDecoderFallbackVideoId = getVideo() != null ? getVideo().videoId : null;
+            if (!getPlayer().isVideoQualityFixed()) {
+                getPlayerData().setTempVideoFormat(FormatItem.VIDEO_FHD_AVC_30);
+                mVideoDecoderFallbackVideoId = getVideo() != null ? getVideo().videoId : null;
+            }
             NetPath.log(NetPath.context() + " recovery-decoder-fallback renderer=video to=fhd-avc");
             if (getPlayerTweaksData().isSWDecoderForced()) {
                 getPlayerTweaksData().setSWDecoderForced(false);
@@ -1387,6 +1390,9 @@ public class ErrorFixerController extends BasePlayerController implements OnLong
      * {@link #reassertPinRescueIfArmed} on the reload; persisted preferences are never overwritten.
      */
     private void maybeRescuePinnedFormat(String reason, int rendererIndex) {
+        if (getPlayer() != null && getPlayer().isVideoQualityFixed()) {
+            return;
+        }
         if (getPlayer() == null || getVideo() == null) {
             return;
         }
@@ -1583,6 +1589,9 @@ public class ErrorFixerController extends BasePlayerController implements OnLong
      * express it as a ceiling preset so media3 keeps adapting underneath it.
      */
     private void lowerVideoQuality() {
+        if (getPlayer() != null && getPlayer().isVideoQualityFixed()) {
+            return;
+        }
         if (getPlayer() == null) {
             return;
         }

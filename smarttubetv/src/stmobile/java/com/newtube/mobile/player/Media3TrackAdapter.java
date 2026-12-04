@@ -1,5 +1,6 @@
 package com.newtube.mobile.player;
 
+import android.content.Context;
 import android.text.TextUtils;
 
 import androidx.annotation.Nullable;
@@ -42,6 +43,7 @@ class Media3TrackAdapter {
     /** Marks YouTube's untranslated audio variant in the generated MPD's language label. */
     private static final String ORIGINAL_AUDIO_MARK = "original";
 
+    private final Context mContext;
     private final DefaultTrackSelector mTrackSelector;
     /** What the app asked for, per renderer index. Never the momentary ABR rung. */
     private final FormatItem[] mTargets = new FormatItem[3];
@@ -49,7 +51,8 @@ class Media3TrackAdapter {
     /** NEWTUBE(mobile): default multi-audio videos to the untranslated ("original") track. */
     private boolean mPreferOriginalAudio;
 
-    Media3TrackAdapter(DefaultTrackSelector trackSelector) {
+    Media3TrackAdapter(Context context, DefaultTrackSelector trackSelector) {
+        mContext = context.getApplicationContext();
         mTrackSelector = trackSelector;
     }
 
@@ -77,6 +80,14 @@ class Media3TrackAdapter {
     void setVideoTrackDisabled(boolean disabled) {
         mTrackSelector.setParameters(mTrackSelector.buildUponParameters()
                 .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, disabled));
+    }
+
+    /** Re-apply the shared fixed-quality switch without disturbing audio or subtitle choices. */
+    void refreshFixedQuality() {
+        if (mTracks.getGroups().isEmpty()) {
+            return;
+        }
+        applyVideoTarget(mTargets[FormatItem.TYPE_VIDEO]);
     }
 
     /** Fresh tracks from the player: re-resolve every explicit target against the new groups. */
@@ -207,14 +218,37 @@ class Media3TrackAdapter {
     private void applyVideoTarget(FormatItem item) {
         DefaultTrackSelector.Parameters.Builder builder = mTrackSelector.buildUponParameters();
 
-        if (isAutoTarget(item)) {
+        if (FixedQualityPreference.isFixed(mContext)) {
+            // A newly selected lock height may have no matching rendition in this video. Clear
+            // the previous group-bound override before resolving the fallback.
+            builder.clearOverridesOfType(C.TRACK_TYPE_VIDEO);
+            int fixedHeight = FixedQualityPreference.getHeight(mContext);
+            if (fixedHeight <= 0 && item != null && item.getHeight() > 0) {
+                fixedHeight = VideoRung.classHeight(item.getWidth(), item.getHeight());
+                FixedQualityPreference.setHeight(mContext, fixedHeight);
+            }
+            TrackLocation fixed = fixedHeight > 0 ? findFixedVideoTrack(fixedHeight) : null;
+            if (fixed != null) {
+                // Fixed quality is a concrete override, so AdaptiveTrackSelection cannot move
+                // down when the bandwidth estimate changes.
+                builder.setMaxVideoSize(Integer.MAX_VALUE, Integer.MAX_VALUE);
+                builder.setMaxVideoFrameRate(Integer.MAX_VALUE);
+                builder.setPreferredVideoMimeTypes();
+                builder.setOverrideForType(new TrackSelectionOverride(
+                        fixed.group.getMediaTrackGroup(), fixed.trackIndex));
+            } else if (!mTracks.getGroups().isEmpty()) {
+                Log.d(TAG, "applyVideoTarget: fixed quality %dp has no supported track", fixedHeight);
+            }
+        } else if (item == null || isAutoTarget(item)) {
             builder.clearOverridesOfType(C.TRACK_TYPE_VIDEO);
             // A square ceiling: the preset's class in either orientation (see VideoRung).
-            int ceiling = VideoRung.ceilingSide(VideoRung.classHeight(item.getWidth(), item.getHeight()));
+            int ceiling = item == null ? Integer.MAX_VALUE :
+                    VideoRung.ceilingSide(VideoRung.classHeight(item.getWidth(), item.getHeight()));
             builder.setMaxVideoSize(ceiling, ceiling);
-            builder.setMaxVideoFrameRate(item.getFrameRate() > 0 ? Math.round(item.getFrameRate()) + 1 : Integer.MAX_VALUE);
+            builder.setMaxVideoFrameRate(item != null && item.getFrameRate() > 0
+                    ? Math.round(item.getFrameRate()) + 1 : Integer.MAX_VALUE);
             // Soft preference; media3 falls back to whatever the stream actually has.
-            MediaTrack track = item.getTrack();
+            MediaTrack track = item != null ? item.getTrack() : null;
             String codec = track != null && track.format != null ? track.format.codecs : null;
             builder.setPreferredVideoMimeTypes(mimeTypesForCodec(codec));
         } else {
@@ -232,6 +266,50 @@ class Media3TrackAdapter {
         }
 
         mTrackSelector.setParameters(builder);
+    }
+
+    /** Pick the best concrete stream in the requested YouTube quality class. */
+    @Nullable
+    private TrackLocation findFixedVideoTrack(int targetHeight) {
+        TrackLocation exact = null;
+        TrackLocation lowerFallback = null;
+        TrackLocation higherFallback = null;
+        int lowerFallbackHeight = -1;
+        int higherFallbackHeight = Integer.MAX_VALUE;
+        for (Tracks.Group group : mTracks.getGroups()) {
+            if (Media3FormatConverter.rendererIndexForTrackType(group.getType())
+                    != TrackSelectorManager.RENDERER_INDEX_VIDEO) {
+                continue;
+            }
+            for (int i = 0; i < group.length; i++) {
+                if (!group.isTrackSupported(i)) {
+                    continue;
+                }
+                androidx.media3.common.Format format = group.getTrackFormat(i);
+                int height = VideoRung.classHeight(format.width, format.height);
+                if (height == targetHeight) {
+                    if (exact == null || betterVideoTrack(group, i, exact)) {
+                        exact = new TrackLocation(group, i);
+                    }
+                } else if (height < targetHeight && height > lowerFallbackHeight) {
+                    lowerFallbackHeight = height;
+                    lowerFallback = new TrackLocation(group, i);
+                } else if (height > targetHeight && height < higherFallbackHeight) {
+                    higherFallbackHeight = height;
+                    higherFallback = new TrackLocation(group, i);
+                }
+            }
+        }
+        return exact != null ? exact : lowerFallback != null ? lowerFallback : higherFallback;
+    }
+
+    private static boolean betterVideoTrack(Tracks.Group group, int index, TrackLocation current) {
+        androidx.media3.common.Format candidate = group.getTrackFormat(index);
+        androidx.media3.common.Format existing = current.group.getTrackFormat(current.trackIndex);
+        if (candidate.frameRate != existing.frameRate) {
+            return candidate.frameRate > existing.frameRate;
+        }
+        return candidate.bitrate > existing.bitrate;
     }
 
     private void applyAudioTarget(FormatItem item) {

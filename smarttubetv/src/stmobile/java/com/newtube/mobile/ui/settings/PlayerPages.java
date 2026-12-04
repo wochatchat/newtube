@@ -29,6 +29,7 @@ import com.liskovsoft.smartyoutubetv2.common.utils.AppDialogUtil;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
+import com.newtube.mobile.player.FixedQualityPreference;
 import com.newtube.mobile.player.SabrSourcePreference;
 import com.newtube.mobile.ui.playback.PlayerGesturePrefs;
 import com.newtube.mobile.ui.common.MobileSnackbar;
@@ -250,6 +251,18 @@ final class PlayerPages {
 
         rows.add(SettingsRow.note(context.getString(R.string.mobile_settings_quality_intro)));
         rows.add(defaultQuality(context));
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_fixed_quality),
+                context.getString(R.string.mobile_settings_fixed_quality_summary),
+                () -> FixedQualityPreference.isFixed(context), on -> {
+                    if (on && FixedQualityPreference.getHeight(context) <= 0) {
+                        FormatItem current = playerData.getFormat(FormatItem.TYPE_VIDEO);
+                        int height = current != null && current.getHeight() > 0
+                                ? com.newtube.mobile.player.VideoRung.classHeight(
+                                        current.getWidth(), current.getHeight()) : 1080;
+                        FixedQualityPreference.setHeight(context, height);
+                    }
+                    FixedQualityPreference.setFixed(context, on);
+                }));
 
         rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_audio)));
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_loudness),

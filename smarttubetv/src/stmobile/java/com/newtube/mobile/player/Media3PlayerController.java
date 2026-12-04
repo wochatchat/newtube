@@ -964,7 +964,7 @@ public class Media3PlayerController implements Player.Listener {
 
     public void setTrackSelector(DefaultTrackSelector trackSelector) {
         mTrackSelector = trackSelector;
-        mTrackAdapter = new Media3TrackAdapter(trackSelector);
+        mTrackAdapter = new Media3TrackAdapter(mContext, trackSelector);
         mTrackAdapter.setPreferOriginalAudio(true); // NEWTUBE(mobile): match the legacy default
         applyPersistedFormats();
     }
@@ -1138,6 +1138,13 @@ public class Media3PlayerController implements Player.Listener {
         }
         if (mTrackAdapter != null) {
             mTrackAdapter.setVideoTrackDisabled(disabled);
+        }
+    }
+
+    /** Apply the shared fixed-quality switch to the current video's tracks. */
+    public void refreshFixedQuality() {
+        if (mTrackAdapter != null) {
+            mTrackAdapter.refreshFixedQuality();
         }
     }
 

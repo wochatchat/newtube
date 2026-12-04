@@ -79,6 +79,10 @@ public interface PlayerEngine extends PlayerConstants {
     List<FormatItem> getAudioFormats();
     List<FormatItem> getSubtitleFormats();
     void setFormat(FormatItem option);
+    /** Re-apply mobile-only playback preferences after a setting changes. */
+    default void refreshFixedQuality() {}
+    /** True when the mobile player must preserve the user's selected quality rung. */
+    default boolean isVideoQualityFixed() { return false; }
     FormatItem getVideoFormat();
     FormatItem getAudioFormat();
     FormatItem getSubtitleFormat();

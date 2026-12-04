@@ -109,6 +109,7 @@ import com.newtube.mobile.casting.CastPickerLauncher;
 import com.newtube.mobile.casting.CastSessionManager;
 import com.newtube.mobile.casting.CastTarget;
 import com.newtube.mobile.casting.CastVolumeKeys;
+import com.newtube.mobile.player.FixedQualityPreference;
 import com.newtube.mobile.player.Media3DebugInfoManager;
 import com.newtube.mobile.player.Media3PlayerController;
 import com.newtube.mobile.player.Media3PlayerInitializer;
@@ -1466,6 +1467,9 @@ public class MobilePlaybackActivity extends MobileActivity
         PlayerTransitionBridge.LaunchSnapshot launch = PlayerTransitionBridge.take();
 
         mIsResumed = true;
+        if (mExoPlayerController != null) {
+            mExoPlayerController.refreshFixedQuality();
+        }
         if (mControlsVisible && !isPlayerSheetShown()) {
             // NEWTUBE(sheet-landscape): back from a picker screen (Repeat, Zoom...) that held the
             // controls up. It only paused this screen, so onStart's countdown does not run.
@@ -4184,6 +4188,12 @@ public class MobilePlaybackActivity extends MobileActivity
 
         if (!isAutoFormat(chosen) && chosen.getHeight() > 0) {
             return qualityLabel(chosen);
+        }
+        if (FixedQualityPreference.isFixed(this)) {
+            int fixedHeight = FixedQualityPreference.getHeight(this);
+            if (fixedHeight > 0) {
+                return qualityLabel(0, fixedHeight, 0);
+            }
         }
 
         androidx.media3.common.Format playing = mPlayer != null ? mPlayer.getVideoFormat() : null;
@@ -7233,7 +7243,9 @@ public class MobilePlaybackActivity extends MobileActivity
         PlayerData playerData = PlayerData.instance(this);
         FormatItem tempOverride = playerData.getTempVideoFormat();
         FormatItem persisted = tempOverride != null ? tempOverride : playerData.getFormat(FormatItem.TYPE_VIDEO);
-        boolean autoActive = isAutoFormat(persisted);
+        boolean fixedActive = FixedQualityPreference.isFixed(this);
+        int fixedHeight = FixedQualityPreference.getHeight(this);
+        boolean autoActive = !fixedActive && isAutoFormat(persisted);
 
         // Rung -> representative track. Formats arrive quality-descending; the first of each rung
         // is its best variant. An explicitly selected non-preset track marks its rung instead.
@@ -7247,11 +7259,15 @@ public class MobilePlaybackActivity extends MobileActivity
             if (!rungs.containsKey(label)) {
                 rungs.put(label, item);
             }
-            if (!autoActive && item.isSelected()) {
+            if (fixedActive && com.newtube.mobile.player.VideoRung.classHeight(
+                    item.getWidth(), item.getHeight()) == fixedHeight) {
+                selectedRung = label;
+            } else if (!autoActive && item.isSelected()) {
                 selectedRung = label;
             }
         }
 
+        addQualityFixedSwitch(qualityList);
         addQualityRow(qualityList, getString(R.string.mobile_quality_auto), autoActive, () -> {
             // Back to the smart default: ABR under the mobile 1080p ceiling. The session override
             // must also go - VideoStateController restores tempVideoFormat FIRST on every new
@@ -7260,11 +7276,18 @@ public class MobilePlaybackActivity extends MobileActivity
             FormatItem auto = playerData.getDefaultVideoFormat();
             setFormat(auto);
             playerData.setFormat(auto);
+            FixedQualityPreference.setFixed(this, false);
+            refreshFixedQuality();
             dialog.dismiss();
         });
         for (java.util.Map.Entry<String, FormatItem> rung : rungs.entrySet()) {
             FormatItem item = rung.getValue();
             addQualityRow(qualityList, rung.getKey(), rung.getKey().equals(selectedRung), () -> {
+                if (FixedQualityPreference.isFixed(this)) {
+                    FixedQualityPreference.setHeight(this, com.newtube.mobile.player.VideoRung.classHeight(
+                            item.getWidth(), item.getHeight()));
+                    refreshFixedQuality();
+                }
                 // Mirrors HQDialogController.selectFormatOption: while the preset (Auto) is the
                 // persisted default, an explicit rung is a per-session override, like YouTube.
                 setFormat(item);
@@ -7341,6 +7364,45 @@ public class MobilePlaybackActivity extends MobileActivity
         }
 
         showPlayerSheet(dialog);
+    }
+
+    private void addQualityFixedSwitch(LinearLayout parent) {
+        View row = getLayoutInflater().inflate(R.layout.item_mobile_quality_switch, parent, false);
+        TextView label = row.findViewById(R.id.quality_switch_label);
+        com.google.android.material.switchmaterial.SwitchMaterial toggle =
+                row.findViewById(R.id.quality_switch_control);
+        label.setText(R.string.mobile_quality_fixed);
+        toggle.setChecked(FixedQualityPreference.isFixed(this));
+        row.setOnClickListener(v -> {
+            boolean fixed = !FixedQualityPreference.isFixed(this);
+            if (fixed) {
+                FormatItem current = getCurrentQualityForLock();
+                int height = current != null && current.getHeight() > 0
+                        ? com.newtube.mobile.player.VideoRung.classHeight(
+                                current.getWidth(), current.getHeight()) : 1080;
+                FixedQualityPreference.setHeight(this, height);
+            }
+            FixedQualityPreference.setFixed(this, fixed);
+            toggle.setChecked(fixed);
+            refreshFixedQuality();
+        });
+        parent.addView(row);
+    }
+
+    private FormatItem getCurrentQualityForLock() {
+        List<FormatItem> formats = getVideoFormats();
+        if (formats != null) {
+            for (FormatItem item : formats) {
+                if (item != null && item.isSelected() && item.getHeight() > 0) {
+                    return item;
+                }
+            }
+        }
+        FormatItem target = PlayerData.instance(this).getTempVideoFormat();
+        if (target == null) {
+            target = PlayerData.instance(this).getFormat(FormatItem.TYPE_VIDEO);
+        }
+        return target;
     }
 
     private void addQualityRow(LinearLayout parent, CharSequence label, boolean selected, Runnable onClick) {
@@ -8935,6 +8997,16 @@ public class MobilePlaybackActivity extends MobileActivity
     @Override
     public void setFormat(FormatItem option) {
         mExoPlayerController.selectFormat(option);
+    }
+
+    @Override
+    public void refreshFixedQuality() {
+        mExoPlayerController.refreshFixedQuality();
+    }
+
+    @Override
+    public boolean isVideoQualityFixed() {
+        return FixedQualityPreference.isFixed(this);
     }
 
     @Override
