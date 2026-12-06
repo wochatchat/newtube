@@ -301,16 +301,10 @@
     <string name="mobile_settings_translate_lang_ko">Coreano</string>
     <string name="mobile_settings_translate_engine">Motor de traducción</string>
     <string name="mobile_settings_translate_engine_google">Integrado (Google)</string>
-    <string name="mobile_settings_translate_engine_libre">Autohospedado (LibreTranslate)</string>
-    <string name="mobile_settings_translate_engine_deepl">DeepL Free</string>
-    <string name="mobile_settings_translate_deepl_key">Clave API de DeepL</string>
-    <string name="mobile_settings_translate_deepl_key_set">Configurada</string>
-    <string name="mobile_settings_translate_deepl_key_not_set">Sin configurar</string>
-    <string name="mobile_settings_translate_deepl_key_hint" translatable="false">xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:fx</string>
-    <string name="mobile_settings_translate_libre_url">Dirección autohospedada</string>
-    <string name="mobile_settings_translate_libre_url_not_set">Sin configurar</string>
-    <string name="mobile_settings_translate_libre_url_hint" translatable="false">http://192.168.1.10:5000</string>
-    <string name="mobile_settings_translate_note">Si falla la traducción, se muestra el texto original. Los resultados se guardan en este teléfono.</string>
+    <string name="mobile_settings_translate_engine_microsoft">Microsoft Edge</string>
+    <string name="mobile_settings_translate_engine_volcengine">Volcengine</string>
+    <string name="mobile_settings_translate_engine_google2">Google2 (HTML)</string>
+    <string name="mobile_settings_translate_note">Los títulos, las descripciones y los comentarios se envían al servicio de traducción seleccionado. Si falla la traducción, se muestra el texto original. Los resultados se guardan en este teléfono.</string>
     <string name="mobile_settings_translate_health">Estado del motor</string>
     <string name="mobile_settings_translate_health_ok">La última solicitud tuvo éxito; toca para borrar</string>
     <string name="mobile_settings_translate_health_error">La última solicitud falló; toca para borrar</string>

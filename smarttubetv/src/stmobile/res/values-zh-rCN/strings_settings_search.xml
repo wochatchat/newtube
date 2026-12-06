@@ -35,5 +35,5 @@
     <string name="mobile_settings_search_kw_diagnostic_log">错误报告 日志 调试</string>
     <string name="mobile_settings_search_kw_gesture_levels">手势 亮度 音量</string>
     <string name="mobile_settings_search_kw_gesture_seek">手势 进度滑动 跳转 快进 快退</string>
-    <string name="mobile_settings_search_kw_translate">翻译 标题 语言 Google LibreTranslate</string>
+    <string name="mobile_settings_search_kw_translate">翻译 标题 语言 Google Microsoft 火山 Google2</string>
 </resources>

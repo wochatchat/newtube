@@ -30,8 +30,10 @@ public final class TranslationManager {
 
     private static final String PREFS = "newtube_translation";
     public static final int ENGINE_GOOGLE = 0;
-    public static final int ENGINE_LIBRE = 1;
-    public static final int ENGINE_DEEPL = 2;
+    // Keep the first two legacy values invalid so old preferences fall back to Google.
+    public static final int ENGINE_MICROSOFT = 3;
+    public static final int ENGINE_VOLCENGINE = 4;
+    public static final int ENGINE_GOOGLE2 = 5;
 
     /** Higher values are closer to the user's current reading action. */
     public static final int PRIORITY_BACKGROUND = 10;
@@ -42,8 +44,6 @@ public final class TranslationManager {
     private static final String KEY_ENABLED = "enabled";
     private static final String KEY_TARGET = "target_language";
     private static final String KEY_ENGINE = "engine";
-    private static final String KEY_LIBRE_URL = "libre_url";
-    private static final String KEY_DEEPL_KEY = "deepl_key";
     private static final String KEY_COMMENT_ORIGINAL = "comment_original";
     private static final String KEY_DESCRIPTION_TRANSLATED_ONLY = "description_translated_only";
     private static final int MAX_BATCH_TEXTS = 20;
@@ -85,6 +85,9 @@ public final class TranslationManager {
     private final Context mContext;
     private final SharedPreferences mPrefs;
     private final TranslationEngine mGoogleEngine;
+    private final TranslationEngine mMicrosoftEngine;
+    private final TranslationEngine mVolcengineEngine;
+    private final TranslationEngine mGoogle2Engine;
     private final OkHttpClient mHttpClient;
     private final TranslationCache mCache;
     private final Map<String, Pending> mPending = new HashMap<>();
@@ -108,6 +111,9 @@ public final class TranslationManager {
                 .callTimeout(30, TimeUnit.SECONDS)
                 .build();
         mGoogleEngine = new GoogleFreeEngine(mHttpClient);
+        mMicrosoftEngine = new MicrosoftTranslateEngine(mHttpClient);
+        mVolcengineEngine = new VolcengineTranslateEngine(mHttpClient);
+        mGoogle2Engine = new Google2TranslateEngine(mHttpClient);
         mCache = new TranslationCache(mContext);
     }
 
@@ -170,30 +176,16 @@ public final class TranslationManager {
 
     public int getEngine() {
         int value = mPrefs.getInt(KEY_ENGINE, ENGINE_GOOGLE);
-        return value == ENGINE_LIBRE || value == ENGINE_DEEPL ? value : ENGINE_GOOGLE;
+        return isKnownEngine(value) ? value : ENGINE_GOOGLE;
     }
 
     public void setEngine(int engine) {
-        int value = engine == ENGINE_LIBRE || engine == ENGINE_DEEPL ? engine : ENGINE_GOOGLE;
-        mPrefs.edit().putInt(KEY_ENGINE, value).apply();
+        mPrefs.edit().putInt(KEY_ENGINE, isKnownEngine(engine) ? engine : ENGINE_GOOGLE).apply();
     }
 
-    @NonNull
-    public String getLibreUrl() {
-        return mPrefs.getString(KEY_LIBRE_URL, "");
-    }
-
-    public void setLibreUrl(@NonNull String url) {
-        mPrefs.edit().putString(KEY_LIBRE_URL, url.trim()).apply();
-    }
-
-    @NonNull
-    public String getDeepLKey() {
-        return mPrefs.getString(KEY_DEEPL_KEY, "");
-    }
-
-    public void setDeepLKey(@NonNull String key) {
-        mPrefs.edit().putString(KEY_DEEPL_KEY, key.trim()).apply();
+    private static boolean isKnownEngine(int engine) {
+        return engine == ENGINE_GOOGLE || engine == ENGINE_MICROSOFT
+                || engine == ENGINE_VOLCENGINE || engine == ENGINE_GOOGLE2;
     }
 
     /** A short status suitable for the translation settings page. */
@@ -310,14 +302,17 @@ public final class TranslationManager {
 
     @NonNull
     private TranslationEngine engine() {
-        int engine = getEngine();
-        if (engine == ENGINE_LIBRE && !getLibreUrl().isEmpty()) {
-            return new LibreTranslateEngine(getLibreUrl(), mHttpClient);
+        switch (getEngine()) {
+            case ENGINE_MICROSOFT:
+                return mMicrosoftEngine;
+            case ENGINE_VOLCENGINE:
+                return mVolcengineEngine;
+            case ENGINE_GOOGLE2:
+                return mGoogle2Engine;
+            case ENGINE_GOOGLE:
+            default:
+                return mGoogleEngine;
         }
-        if (engine == ENGINE_DEEPL && !getDeepLKey().isEmpty()) {
-            return new DeepLEngine(getDeepLKey(), mHttpClient);
-        }
-        return mGoogleEngine;
     }
 
     /** Changes the priority of a queued single-text translation without adding another callback. */

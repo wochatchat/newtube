@@ -309,16 +309,10 @@
     <string name="mobile_settings_translate_lang_ko">Korean</string>
     <string name="mobile_settings_translate_engine">Translation engine</string>
     <string name="mobile_settings_translate_engine_google">Built-in (Google)</string>
-    <string name="mobile_settings_translate_engine_libre">Self-hosted (LibreTranslate)</string>
-    <string name="mobile_settings_translate_engine_deepl">DeepL Free</string>
-    <string name="mobile_settings_translate_deepl_key">DeepL API key</string>
-    <string name="mobile_settings_translate_deepl_key_set">Configured</string>
-    <string name="mobile_settings_translate_deepl_key_not_set">Not configured</string>
-    <string name="mobile_settings_translate_deepl_key_hint" translatable="false">xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:fx</string>
-    <string name="mobile_settings_translate_libre_url">Self-hosted address</string>
-    <string name="mobile_settings_translate_libre_url_not_set">Not configured</string>
-    <string name="mobile_settings_translate_libre_url_hint" translatable="false">http://192.168.1.10:5000</string>
-    <string name="mobile_settings_translate_note">When translation fails, the original text is shown. Results are cached on this phone.</string>
+    <string name="mobile_settings_translate_engine_microsoft">Microsoft Edge</string>
+    <string name="mobile_settings_translate_engine_volcengine">Volcengine</string>
+    <string name="mobile_settings_translate_engine_google2">Google2 (HTML)</string>
+    <string name="mobile_settings_translate_note">Titles, descriptions and comments are sent to the selected translation service. When translation fails, the original text is shown. Results are cached on this phone.</string>
     <string name="mobile_settings_translate_health">Engine status</string>
     <string name="mobile_settings_translate_health_ok">Last request succeeded; tap to clear</string>
     <string name="mobile_settings_translate_health_error">Last request failed; tap to clear</string>

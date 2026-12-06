@@ -283,16 +283,10 @@
     <string name="mobile_settings_translate_lang_ko">韩语</string>
     <string name="mobile_settings_translate_engine">翻译引擎</string>
     <string name="mobile_settings_translate_engine_google">内置（Google）</string>
-    <string name="mobile_settings_translate_engine_libre">自托管（LibreTranslate）</string>
-    <string name="mobile_settings_translate_engine_deepl">DeepL 免费版</string>
-    <string name="mobile_settings_translate_deepl_key">DeepL API 密钥</string>
-    <string name="mobile_settings_translate_deepl_key_set">已配置</string>
-    <string name="mobile_settings_translate_deepl_key_not_set">未配置</string>
-    <string name="mobile_settings_translate_deepl_key_hint" translatable="false">xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:fx</string>
-    <string name="mobile_settings_translate_libre_url">自托管地址</string>
-    <string name="mobile_settings_translate_libre_url_not_set">未配置</string>
-    <string name="mobile_settings_translate_libre_url_hint" translatable="false">http://192.168.1.10:5000</string>
-    <string name="mobile_settings_translate_note">翻译失败时显示原文。翻译结果会缓存在手机上。</string>
+    <string name="mobile_settings_translate_engine_microsoft">Microsoft Edge</string>
+    <string name="mobile_settings_translate_engine_volcengine">火山翻译</string>
+    <string name="mobile_settings_translate_engine_google2">Google2（HTML）</string>
+    <string name="mobile_settings_translate_note">标题、简介和评论会发送给所选翻译服务。翻译失败时显示原文。翻译结果会缓存在手机上。</string>
     <string name="mobile_settings_translate_health">引擎状态</string>
     <string name="mobile_settings_translate_health_ok">上次请求成功；点击清除</string>
     <string name="mobile_settings_translate_health_error">上次请求失败；点击清除</string>

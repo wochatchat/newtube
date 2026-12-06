@@ -1,8 +1,6 @@
 package com.newtube.mobile.ui.settings;
 
 import android.content.Context;
-import android.text.InputType;
-import android.widget.EditText;
 
 import androidx.annotation.NonNull;
 
@@ -118,23 +116,10 @@ final class AppPages {
 
         rows.add(SettingsRow.<Integer>choice(context.getString(R.string.mobile_settings_translate_engine))
                 .option(context.getString(R.string.mobile_settings_translate_engine_google), TranslationManager.ENGINE_GOOGLE)
-                .option(context.getString(R.string.mobile_settings_translate_engine_libre), TranslationManager.ENGINE_LIBRE)
-                .option(context.getString(R.string.mobile_settings_translate_engine_deepl), TranslationManager.ENGINE_DEEPL)
+                .option(context.getString(R.string.mobile_settings_translate_engine_microsoft), TranslationManager.ENGINE_MICROSOFT)
+                .option(context.getString(R.string.mobile_settings_translate_engine_volcengine), TranslationManager.ENGINE_VOLCENGINE)
+                .option(context.getString(R.string.mobile_settings_translate_engine_google2), TranslationManager.ENGINE_GOOGLE2)
                 .bind(manager::getEngine, manager::setEngine));
-
-        rows.add(SettingsRow.action(0, context.getString(R.string.mobile_settings_translate_deepl_key),
-                () -> manager.getDeepLKey().isEmpty()
-                        ? context.getString(R.string.mobile_settings_translate_deepl_key_not_set)
-                        : context.getString(R.string.mobile_settings_translate_deepl_key_set),
-                page -> showDeepLKeyDialog(page, manager))
-                .enabledWhen(() -> manager.getEngine() == TranslationManager.ENGINE_DEEPL));
-
-        rows.add(SettingsRow.action(0, context.getString(R.string.mobile_settings_translate_libre_url),
-                () -> manager.getLibreUrl().isEmpty()
-                        ? context.getString(R.string.mobile_settings_translate_libre_url_not_set)
-                        : manager.getLibreUrl(),
-                page -> showLibreUrlDialog(page, manager))
-                .enabledWhen(() -> manager.getEngine() == TranslationManager.ENGINE_LIBRE));
         rows.add(SettingsRow.note(context.getString(R.string.mobile_settings_translate_note)));
         rows.add(SettingsRow.action(0, context.getString(R.string.mobile_settings_translate_health),
                 () -> healthSummary(context, manager),
@@ -183,48 +168,6 @@ final class AppPages {
             return context.getString(R.string.mobile_settings_translate_lang_ko);
         }
         return language;
-    }
-
-    private static void showDeepLKeyDialog(@NonNull SettingsPageFragment page, TranslationManager manager) {
-        Context context = page.requireContext();
-        EditText input = new EditText(context);
-        input.setSingleLine(true);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        input.setHint(R.string.mobile_settings_translate_deepl_key_hint);
-        input.setText(manager.getDeepLKey());
-        input.setSelection(input.length());
-        int padding = Math.round(24 * context.getResources().getDisplayMetrics().density);
-        input.setPadding(padding, 0, padding, 0);
-        page.showDialog(new MaterialAlertDialogBuilder(context, R.style.MobileAlertDialog)
-                .setTitle(R.string.mobile_settings_translate_deepl_key)
-                .setView(input)
-                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
-                    manager.setDeepLKey(input.getText().toString());
-                    page.rebuild();
-                })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show());
-    }
-
-    private static void showLibreUrlDialog(@NonNull SettingsPageFragment page, TranslationManager manager) {
-        Context context = page.requireContext();
-        EditText input = new EditText(context);
-        input.setSingleLine(true);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        input.setHint(R.string.mobile_settings_translate_libre_url_hint);
-        input.setText(manager.getLibreUrl());
-        input.setSelection(input.length());
-        int padding = Math.round(24 * context.getResources().getDisplayMetrics().density);
-        input.setPadding(padding, 0, padding, 0);
-        page.showDialog(new MaterialAlertDialogBuilder(context, R.style.MobileAlertDialog)
-                .setTitle(R.string.mobile_settings_translate_libre_url)
-                .setView(input)
-                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
-                    manager.setLibreUrl(input.getText().toString());
-                    page.rebuild();
-                })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show());
     }
 
     /** The tab NewTube opens on: the enabled sections, then pinned channels and playlists. */
