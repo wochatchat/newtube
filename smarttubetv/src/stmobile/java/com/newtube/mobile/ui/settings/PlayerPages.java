@@ -29,6 +29,7 @@ import com.liskovsoft.smartyoutubetv2.common.utils.AppDialogUtil;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
+import com.newtube.mobile.player.CaptionPreferences;
 import com.newtube.mobile.player.FixedQualityPreference;
 import com.newtube.mobile.player.SabrSourcePreference;
 import com.newtube.mobile.ui.playback.PlayerGesturePrefs;
@@ -423,9 +424,30 @@ final class PlayerPages {
     // Captions
     // ---------------------------------------------------------------------------------------------
 
+    static SettingsRow captionLanguage(Context context) {
+        Locale display = context.getResources().getConfiguration().getLocales().get(0);
+        SettingsRow.Choice<String> choice = SettingsRow.choice(context.getString(R.string.mobile_settings_caption_language));
+        choice.option(context.getString(R.string.mobile_settings_translate_system) + " · "
+                + CaptionPreferences.systemLocale().getDisplayName(display), CaptionPreferences.SYSTEM);
+        java.util.Set<String> tags = new java.util.LinkedHashSet<>();
+        Collections.addAll(tags, "zh-Hans", "zh-Hant", "en", "ja", "ko", "es", "fr", "de", "pt", "ru", "ar", "hi");
+        String current = CaptionPreferences.language(context);
+        if (!current.isEmpty()) tags.add(current); // Include regional tags chosen in the player.
+        for (String language : Locale.getISOLanguages()) {
+            if (!"zh".equals(language)) tags.add(Locale.forLanguageTag(language).toLanguageTag());
+        }
+        for (String tag : tags) {
+            choice.option(Locale.forLanguageTag(tag).getDisplayName(display), tag);
+        }
+        return choice.bind(() -> CaptionPreferences.language(context), tag -> CaptionPreferences.setLanguage(context, tag));
+    }
+
     static SettingsPages.Page captions(Context context) {
         List<SettingsRow> rows = new ArrayList<>();
-        PlayerData playerData = PlayerData.instance(context);
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_caption_enabled),
+                context.getString(R.string.mobile_settings_caption_enabled_summary),
+                () -> CaptionPreferences.isEnabled(context), value -> CaptionPreferences.setEnabled(context, value)));
+        rows.add(captionLanguage(context));
 
         rows.add(SettingsRow.fromRadio(AppDialogUtil.createSubtitleStylesCategory(context),
                 context.getString(R.string.mobile_settings_caption_style)));
@@ -433,10 +455,6 @@ final class PlayerPages {
                 context.getString(R.string.mobile_settings_caption_size)));
         rows.add(SettingsRow.fromRadio(AppDialogUtil.createSubtitlePositionCategory(context),
                 context.getString(R.string.mobile_settings_caption_position)));
-
-        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_caption_per_channel),
-                context.getString(R.string.mobile_settings_caption_per_channel_summary),
-                playerData::isSubtitlesPerChannelEnabled, playerData::setSubtitlesPerChannelEnabled));
 
         rows.add(SettingsRow.action(context.getString(R.string.mobile_settings_caption_system),
                 context.getString(R.string.mobile_settings_caption_system_summary),

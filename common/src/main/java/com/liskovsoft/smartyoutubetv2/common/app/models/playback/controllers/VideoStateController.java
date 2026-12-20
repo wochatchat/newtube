@@ -474,7 +474,7 @@ public class VideoStateController extends BasePlayerController {
     }
 
     private void restoreSubtitleFormat() {
-        if (getPlayer() == null) {
+        if (getPlayer() == null || getPlayer().ownsCaptionSelection()) {
             return;
         }
 

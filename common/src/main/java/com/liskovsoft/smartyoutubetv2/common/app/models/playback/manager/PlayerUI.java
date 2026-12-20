@@ -36,6 +36,10 @@ public interface PlayerUI {
     void setNextTitle(Video nextVideo);
     void showDebugInfo(boolean show);
     void showSubtitles(boolean show);
+    /** A player with its own global CC preference owns track restoration and the button. */
+    default boolean ownsCaptionSelection() { return false; }
+    default void onCaptionButton(boolean longPress) {}
+    default void suppressCaptionsForCurrentVideo() {}
     void loadStoryboard();
     void setTitle(String title);
     void showProgressBar(boolean show);

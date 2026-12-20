@@ -4,6 +4,7 @@ import androidx.annotation.Nullable;
 
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.TrackSelectorManager;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.track.MediaTrack;
+import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.track.SubtitleTrack;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.track.TrackFormat;
 
 /**
@@ -42,6 +43,9 @@ final class Media3FormatConverter {
         }
 
         mediaTrack.format = toTrackFormat(rendererIndex, format);
+        if (mediaTrack instanceof SubtitleTrack) {
+            ((SubtitleTrack) mediaTrack).languageCode = format.language;
+        }
 
         return mediaTrack;
     }

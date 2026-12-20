@@ -47,7 +47,7 @@ public class Media3TrackAdapterAudioTest {
     @Before
     public void setUp() {
         selector = new DefaultTrackSelector(RuntimeEnvironment.getApplication());
-        adapter = new Media3TrackAdapter(selector);
+        adapter = new Media3TrackAdapter(RuntimeEnvironment.getApplication(), selector);
         adapter.setPreferOriginalAudio(true); // what Media3PlayerController does
     }
 

@@ -109,6 +109,7 @@ import com.newtube.mobile.casting.CastPickerLauncher;
 import com.newtube.mobile.casting.CastSessionManager;
 import com.newtube.mobile.casting.CastTarget;
 import com.newtube.mobile.casting.CastVolumeKeys;
+import com.newtube.mobile.player.CaptionPreferences;
 import com.newtube.mobile.player.FixedQualityPreference;
 import com.newtube.mobile.player.Media3DebugInfoManager;
 import com.newtube.mobile.player.Media3PlayerController;
@@ -221,6 +222,8 @@ public class MobilePlaybackActivity extends MobileActivity
     /** Persistent "why playback stopped" line (see {@link #showPlaybackNotice}). */
     private TextView mNoticeView;
     private ImageButton mSubtitlesButton;
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener mCaptionListener =
+            (prefs, key) -> syncCaptionPreferences(true);
     private ImageButton mMoreButton;
     private ImageButton mPrevButton;
     private ImageButton mNextButton;
@@ -518,6 +521,7 @@ public class MobilePlaybackActivity extends MobileActivity
         mPresenter = PlaybackPresenter.instance(this);
         mPlayerInitializer = new Media3PlayerInitializer(this);
         mExoPlayerController = new Media3PlayerController(this, mPresenter);
+        CaptionPreferences.prefs(this).registerOnSharedPreferenceChangeListener(mCaptionListener);
 
         mPresenter.setView(this);
         mPresenter.onViewInitialized();
@@ -954,9 +958,7 @@ public class MobilePlaybackActivity extends MobileActivity
             mCastButton.setOnClickListener(v -> openCastPicker());
         }
         setupCastOverlay();
-        // CC tap toggles captions like the official app (last-used track <-> off; first use falls
-        // through to the picker). The full track picker is the native captions sheet, reachable via
-        // long-press here and the gear menu's Subtitles row - see showCaptionsSheet().
+        // Tap toggles the global preference; long-press opens this video's track list.
         mSubtitlesButton.setOnClickListener(v -> toggleCaptions());
         mSubtitlesButton.setOnLongClickListener(v -> {
             showCaptionsSheet();
@@ -1469,6 +1471,7 @@ public class MobilePlaybackActivity extends MobileActivity
         mIsResumed = true;
         if (mExoPlayerController != null) {
             mExoPlayerController.refreshFixedQuality();
+            syncCaptionPreferences(false);
         }
         if (mControlsVisible && !isPlayerSheetShown()) {
             // NEWTUBE(sheet-landscape): back from a picker screen (Repeat, Zoom...) that held the
@@ -1708,6 +1711,7 @@ public class MobilePlaybackActivity extends MobileActivity
 
     @Override
     protected void onDestroy() {
+        CaptionPreferences.prefs(this).unregisterOnSharedPreferenceChangeListener(mCaptionListener);
         DownloadRegistry.instance(this).removeListener(mDownloadsListener);
         MobileSheets.setPlayerShown(false, false);
         cancelAutoHide();
@@ -1843,6 +1847,7 @@ public class MobilePlaybackActivity extends MobileActivity
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        if (mExoPlayerController != null) syncCaptionPreferences(false);
 
         // PiP entry delivers a config change right AFTER onPictureInPictureModeChanged(true) hid
         // the watch UI; reapplying the portrait layout here un-hid it again, squeezing the whole
@@ -6689,9 +6694,7 @@ public class MobilePlaybackActivity extends MobileActivity
                 || buttonId == R.id.action_playlist_add
                 || buttonId == R.id.action_rotate
                 || buttonId == R.id.action_sound_off
-                // CC toggle state: kept in sync by the controller (onMetadata ->
-                // setSubtitleButtonState) and by applyCaptionFormat(); rendered as the overlay
-                // CC button's tint.
+                // CC reflects the shared preference even when this video has no captions.
                 || buttonId == R.id.lb_control_closed_captioning) {
             return mButtonStates.get(buttonId, BUTTON_OFF);
         }
@@ -7427,14 +7430,14 @@ public class MobilePlaybackActivity extends MobileActivity
     }
 
     // ---------------------------------------------------------------------------------
-    // Captions, native YouTube-style UX. The overlay CC button toggles (last track <-> off);
+    // The CC button toggles captions for all videos;
     // the captions sheet below (long-press CC, or gear -> Subtitles) is the track picker,
     // replacing the TV AppDialog radio list.
     // ---------------------------------------------------------------------------------
 
     /** A real caption track, as opposed to the fake default/"disabled" entry. */
     private static boolean isCaptionTrack(FormatItem item) {
-        return item != null && !item.isDefault() && item.getLanguage() != null;
+        return item != null && !item.isDefault();
     }
 
     /**
@@ -7452,89 +7455,58 @@ public class MobilePlaybackActivity extends MobileActivity
         return capitalize(label);
     }
 
-    /** Mirrors PlayerUIController.isSubtitleSelected: a real track is actually selected. */
-    private boolean areCaptionsOn() {
-        List<FormatItem> formats = getSubtitleFormats();
-        if (formats == null) {
-            return false;
-        }
-        for (FormatItem item : formats) {
-            if (item.isSelected() && isCaptionTrack(item)) {
-                return true;
-            }
-        }
-        return false;
+    @Override
+    public boolean ownsCaptionSelection() {
+        return true;
     }
 
-    /**
-     * CC button tap: toggle like the official app - captions off, or the last-used track back on.
-     * Falls through to the picker when there's no usable history yet (first use, or the remembered
-     * languages don't exist on this video) and when the video has no tracks at all (the sheet
-     * shows its empty state).
-     */
+    @Override
+    public void onCaptionButton(boolean longPress) {
+        if (longPress) showCaptionsSheet();
+        else toggleCaptions();
+    }
+
+    @Override
+    public void suppressCaptionsForCurrentVideo() {
+        mExoPlayerController.suppressCaptionsForCurrentVideo();
+    }
+
+    private void syncCaptionPreferences(boolean changed) {
+        mExoPlayerController.refreshCaptions(changed);
+        boolean enabled = CaptionPreferences.isEnabled(this);
+        setButtonState(R.id.lb_control_closed_captioning, enabled ? BUTTON_ON : BUTTON_OFF);
+        mSubtitlesButton.setSelected(enabled);
+        mSubtitlesButton.setContentDescription(getString(R.string.mobile_player_subtitles) + ", "
+                + getString(enabled ? R.string.mobile_menu_on : R.string.mobile_menu_off));
+    }
+
     private void toggleCaptions() {
         cancelAutoHide();
-
-        if (areCaptionsOn()) {
-            applyCaptionFormat(FormatItem.SUBTITLE_NONE);
-            armAutoHide();
-            return;
-        }
-
-        FormatItem match = null;
-        List<FormatItem> formats = getSubtitleFormats();
-        if (formats != null) {
-            for (FormatItem last : PlayerData.instance(this).getLastSubtitleFormats()) {
-                int index = formats.indexOf(last);
-                if (index != -1) {
-                    // Apply THIS video's own track instance, not the persisted twin: the stored
-                    // item's format id can be stale across videos/sessions, in which case the
-                    // selector override finds no track and the selection silently stays put.
-                    match = formats.get(index);
-                    break;
-                }
-            }
-        }
-
-        if (match != null) {
-            applyCaptionFormat(match);
-            armAutoHide();
-        } else {
-            showCaptionsSheet();
-        }
+        CaptionPreferences.setEnabled(this, !CaptionPreferences.isEnabled(this));
+        showCaptionConfirmation();
+        armAutoHide();
     }
 
-    /**
-     * Select a caption track (or {@link FormatItem#SUBTITLE_NONE}): the same persistence steps as
-     * the TV picker's callback (PlayerUIController.onSubtitleLongClicked) - engine, PlayerData
-     * (which also feeds the last-used toggle list), per-channel memory - plus the CC button state
-     * and the official app's confirmation snackbar ("Subtitles on (English)" / "Subtitles off").
-     */
     private void applyCaptionFormat(FormatItem format) {
-        boolean on = isCaptionTrack(format);
-
-        setFormat(format);
-        PlayerData playerData = PlayerData.instance(this);
-        playerData.setFormat(format);
-
-        if (playerData.isSubtitlesPerChannelEnabled()) {
-            Video video = getVideo();
-            String channelId = video != null ? video.channelId : null;
-            if (on) {
-                playerData.enableSubtitlesPerChannel(channelId);
-            } else {
-                playerData.disableSubtitlesPerChannel(channelId);
-            }
+        if (isCaptionTrack(format)) {
+            CaptionPreferences.selectTrack(this, SubtitleTrack.languageCode(format));
+            // A same-language pick may not fire a preference callback. Pin the exact variant
+            // only for this source, after any synchronous preference callbacks have run.
+            mExoPlayerController.refreshCaptions(true);
+            setFormat(format);
+        } else {
+            CaptionPreferences.setEnabled(this, false);
         }
+        showCaptionConfirmation();
+    }
 
-        setButtonState(R.id.lb_control_closed_captioning, on ? BUTTON_ON : BUTTON_OFF);
-
-        com.google.android.material.snackbar.Snackbar.make(
-                        findViewById(android.R.id.content),
-                        on ? getString(R.string.mobile_captions_on_toast, captionLabel(format))
-                                : getString(R.string.mobile_captions_off_toast),
-                        com.google.android.material.snackbar.Snackbar.LENGTH_SHORT)
-                .show();
+    private void showCaptionConfirmation() {
+        FormatItem selected = getSubtitleFormat();
+        String message = !CaptionPreferences.isEnabled(this) ? getString(R.string.mobile_captions_off_toast)
+                : isCaptionTrack(selected) ? getString(R.string.mobile_captions_on_toast, captionLabel(selected))
+                : getString(R.string.mobile_settings_caption_enabled) + ": " + getString(R.string.mobile_menu_on);
+        com.google.android.material.snackbar.Snackbar.make(findViewById(android.R.id.content), message,
+                com.google.android.material.snackbar.Snackbar.LENGTH_SHORT).show();
     }
 
     /** Last-used tracks bubble to the top, like the TV picker (PlayerUIController.reorderSubtitles). */
@@ -7582,7 +7554,7 @@ public class MobilePlaybackActivity extends MobileActivity
         // autogenerated/auto-translated variants (their labels already carry the
         // "(auto-generated)" wording, so no section header is needed).
         LinearLayout trackList = content.findViewById(R.id.captions_sheet_track_list);
-        addQualityRow(trackList, getString(R.string.mobile_captions_off), !areCaptionsOn(), () -> {
+        addQualityRow(trackList, getString(R.string.mobile_captions_off), !CaptionPreferences.isEnabled(this), () -> {
             applyCaptionFormat(FormatItem.SUBTITLE_NONE);
             dialog.dismiss();
         });
@@ -7598,7 +7570,7 @@ public class MobilePlaybackActivity extends MobileActivity
             content.findViewById(R.id.captions_sheet_empty).setVisibility(View.VISIBLE);
         }
 
-        // Caption appearance (style/size/position + the per-channel memory switch): the existing
+        // Caption appearance (style/size/position): the existing
         // settings dialog, rendered by MobileAppDialogActivity like the rest of settings.
         content.findViewById(R.id.captions_sheet_style).setOnClickListener(v -> {
             if (mSheetHandingOff != dialog) {
@@ -7610,17 +7582,11 @@ public class MobilePlaybackActivity extends MobileActivity
         showPlayerSheet(dialog);
     }
 
-    /** Trailing value for the gear menu's Subtitles row: the active track, or "Off". */
+    /** The menu describes availability without treating a missing track as a user opt-out. */
     private String currentCaptionsLabel() {
-        List<FormatItem> formats = getSubtitleFormats();
-        if (formats != null) {
-            for (FormatItem item : formats) {
-                if (item.isSelected() && isCaptionTrack(item)) {
-                    return captionLabel(item);
-                }
-            }
-        }
-        return getString(R.string.mobile_menu_off);
+        if (!CaptionPreferences.isEnabled(this)) return getString(R.string.mobile_menu_off);
+        FormatItem selected = getSubtitleFormat();
+        return isCaptionTrack(selected) ? captionLabel(selected) : getString(R.string.mobile_captions_empty);
     }
 
     // ---------------------------------------------------------------------------------

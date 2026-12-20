@@ -71,6 +71,7 @@ public class Media3PlayerController implements Player.Listener {
     /** Open generation: bumped on every open/reset/release so a stale off-main build never prepares. */
     private final SourceBuildGeneration mOpenGeneration = new SourceBuildGeneration();
     private Media3TrackAdapter mTrackAdapter;
+    @Nullable private String mFailedCaptionVideoId;
     private DefaultTrackSelector mTrackSelector;
     private Media3NextPreloader mNextPreloader;
     private ExoPlayer mPlayer;
@@ -555,6 +556,7 @@ public class Media3PlayerController implements Player.Listener {
 
         if (mTrackAdapter != null) {
             mTrackAdapter.onSourceChanged();
+            refreshCaptions(false);
         }
         mOnSourceChanged = true;
         mEventListener.onSourceChanged(getVideo());
@@ -991,7 +993,7 @@ public class Media3PlayerController implements Player.Listener {
                 com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData.instance(mContext);
         selectFormat(playerData.getFormat(FormatItem.TYPE_VIDEO));
         selectFormat(playerData.getStoredAudioPreference()); // never a stored language pick (#52)
-        selectFormat(playerData.getFormat(FormatItem.TYPE_SUBTITLE));
+        refreshCaptions(false);
     }
 
     public Media3SourceFactory getMediaSourceFactory() {
@@ -1019,6 +1021,7 @@ public class Media3PlayerController implements Player.Listener {
             mPlayer.release();
             mPlayer = null;
         }
+        mTrackAdapter = null;
         mHoldBase = null;
     }
 
@@ -1111,6 +1114,21 @@ public class Media3PlayerController implements Player.Listener {
 
     public List<FormatItem> getAudioFormats() {
         return mTrackAdapter != null ? mTrackAdapter.getFormats(TrackSelectorManager.RENDERER_INDEX_AUDIO) : null;
+    }
+
+    /** Keep a renderer failure local to this video, including its automatic recovery reload. */
+    public void suppressCaptionsForCurrentVideo() {
+        mFailedCaptionVideoId = getVideoId();
+        if (mTrackAdapter != null) mTrackAdapter.refreshCaptions(true, true);
+    }
+
+    public void refreshCaptions(boolean preferenceChanged) {
+        if (preferenceChanged || !java.util.Objects.equals(mFailedCaptionVideoId, getVideoId())) {
+            mFailedCaptionVideoId = null;
+        }
+        if (mTrackAdapter != null) {
+            mTrackAdapter.refreshCaptions(mFailedCaptionVideoId != null, preferenceChanged);
+        }
     }
 
     public List<FormatItem> getSubtitleFormats() {

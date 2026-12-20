@@ -150,6 +150,10 @@ public class PlayerUIController extends BasePlayerController {
     }
 
     private void onSubtitleClicked(int buttonState) {
+        if (getPlayer() != null && getPlayer().ownsCaptionSelection()) {
+            getPlayer().onCaptionButton(false);
+            return;
+        }
         if (getPlayer() == null) {
             return;
         }
@@ -190,6 +194,10 @@ public class PlayerUIController extends BasePlayerController {
     }
 
     private void onSubtitleLongClicked() {
+        if (getPlayer() != null && getPlayer().ownsCaptionSelection()) {
+            getPlayer().onCaptionButton(true);
+            return;
+        }
         if (getPlayer() == null) {
             return;
         }
@@ -351,7 +359,9 @@ public class PlayerUIController extends BasePlayerController {
         getPlayer().setButtonState(R.id.action_thumbs_down, PlayerUI.BUTTON_OFF);
         getPlayer().setChannelIcon(null);
         getPlayer().setButtonState(R.id.action_playlist_add, PlayerUI.BUTTON_OFF);
-        getPlayer().setButtonState(R.id.lb_control_closed_captioning, PlayerUI.BUTTON_OFF);
+        if (!getPlayer().ownsCaptionSelection()) {
+            getPlayer().setButtonState(R.id.lb_control_closed_captioning, PlayerUI.BUTTON_OFF);
+        }
         getPlayer().setButtonState(R.id.action_video_speed, PlayerUI.BUTTON_OFF);
         getPlayer().setButtonState(R.id.action_chat, PlayerUI.BUTTON_OFF);
         getPlayer().setButtonState(R.id.action_subscribe, PlayerUI.BUTTON_OFF);
@@ -918,7 +928,7 @@ public class PlayerUIController extends BasePlayerController {
     }
 
     private void setSubtitleButtonState() {
-        if (getPlayer() == null) {
+        if (getPlayer() == null || getPlayer().ownsCaptionSelection()) {
             return;
         }
 

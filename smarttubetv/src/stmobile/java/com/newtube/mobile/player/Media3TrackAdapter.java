@@ -48,6 +48,8 @@ class Media3TrackAdapter {
     /** What the app asked for, per renderer index. Never the momentary ABR rung. */
     private final FormatItem[] mTargets = new FormatItem[3];
     private Tracks mTracks = Tracks.EMPTY;
+    private FormatItem mCaptionPick;
+    private boolean mCaptionsSuppressed;
     /** NEWTUBE(mobile): default multi-audio videos to the untranslated ("original") track. */
     private boolean mPreferOriginalAudio;
 
@@ -63,10 +65,13 @@ class Media3TrackAdapter {
     /** New source opened: stale (group-bound) overrides can't apply to the next video. */
     void onSourceChanged() {
         mTracks = Tracks.EMPTY;
+        mCaptionPick = null;
+        mTargets[FormatItem.TYPE_SUBTITLE] = FormatItem.SUBTITLE_NONE;
         mTrackSelector.setParameters(mTrackSelector.buildUponParameters()
                 .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
                 .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
-                .clearOverridesOfType(C.TRACK_TYPE_TEXT));
+                .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true));
     }
 
     /**
@@ -95,10 +100,12 @@ class Media3TrackAdapter {
         mTracks = tracks;
 
         for (FormatItem target : mTargets) {
-            if (target != null) {
+            if (target != null && target.getType() != FormatItem.TYPE_SUBTITLE) {
                 applyTarget(target);
             }
         }
+
+        applyCaptions();
 
         // No explicit audio pick anywhere: steer media3's default to the untranslated track
         // (YouTube auto-dubs put the dubbed language first otherwise).
@@ -117,6 +124,11 @@ class Media3TrackAdapter {
             return;
         }
 
+        if (type == FormatItem.TYPE_SUBTITLE) {
+            mCaptionPick = formatItem.isDefault() ? null : formatItem;
+            applyCaptions();
+            return;
+        }
         mTargets[type] = formatItem;
         applyTarget(formatItem);
     }
@@ -196,9 +208,6 @@ class Media3TrackAdapter {
                 break;
             case FormatItem.TYPE_AUDIO:
                 applyAudioTarget(item);
-                break;
-            case FormatItem.TYPE_SUBTITLE:
-                applySubtitleTarget(item);
                 break;
         }
     }
@@ -339,24 +348,27 @@ class Media3TrackAdapter {
         }
     }
 
-    private void applySubtitleTarget(FormatItem item) {
+    void refreshCaptions(boolean suppressed, boolean resetPick) {
+        mCaptionsSuppressed = suppressed;
+        if (resetPick) mCaptionPick = null;
+        applyCaptions();
+    }
+
+    private void applyCaptions() {
+        CaptionSelection choice = !mCaptionsSuppressed && CaptionPreferences.isEnabled(mContext)
+                ? CaptionSelection.find(mTracks, CaptionPreferences.preferredLocale(mContext), mCaptionPick)
+                : null;
         DefaultTrackSelector.Parameters.Builder builder = mTrackSelector.buildUponParameters();
-
-        if (item.isDefault() || item.getLanguage() == null) {
-            // The "None" entry.
-            builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true);
-            builder.clearOverridesOfType(C.TRACK_TYPE_TEXT);
+        builder.clearOverridesOfType(C.TRACK_TYPE_TEXT);
+        builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, choice == null);
+        if (choice == null) {
+            mTargets[FormatItem.TYPE_SUBTITLE] = FormatItem.SUBTITLE_NONE;
         } else {
-            builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false);
-            TrackLocation location = findTrack(TrackSelectorManager.RENDERER_INDEX_SUBTITLE, item);
-            if (location != null) {
-                builder.setOverrideForType(
-                        new TrackSelectionOverride(location.group.getMediaTrackGroup(), location.trackIndex));
-            } else {
-                builder.setPreferredTextLanguage(item.getLanguage());
-            }
+            builder.setOverrideForType(new TrackSelectionOverride(
+                    choice.group.getMediaTrackGroup(), choice.index));
+            mTargets[FormatItem.TYPE_SUBTITLE] = toFormatItem(
+                    TrackSelectorManager.RENDERER_INDEX_SUBTITLE, choice.group, choice.index, true);
         }
-
         mTrackSelector.setParameters(builder);
     }
 
@@ -438,7 +450,7 @@ class Media3TrackAdapter {
     /**
      * Locates the media3 track a {@link FormatItem} means. Exact format-id (itag) match first -
      * ids are stable across sessions - then the legacy fallback chain (same rung + codec family
-     * for video, same language for subtitles). Audio itags are NOT unique on multi-language
+     * for video). Audio itags are NOT unique on multi-language
      * videos (every dub carries its own "251"; a persisted "en-us (original)" 251 once pinned a
      * pt-br auto-dub on a Spanish video), so audio ranks by language first:
      * {@link #findAudioTrack}.
@@ -596,8 +608,6 @@ class Media3TrackAdapter {
             case TrackSelectorManager.RENDERER_INDEX_AUDIO:
                 return audioLanguageEquals(item.getLanguage(), Media3FormatConverter.pickLanguage(format))
                         && codecFamilyEquals(codecOf(item), format.codecs);
-            case TrackSelectorManager.RENDERER_INDEX_SUBTITLE:
-                return languageEquals(item.getLanguage(), Media3FormatConverter.pickLanguage(format));
             default:
                 return false;
         }
@@ -645,16 +655,6 @@ class Media3TrackAdapter {
             end++;
         }
         return trimmed.substring(0, end).toLowerCase(java.util.Locale.ROOT);
-    }
-
-    /** Subtitles keep the legacy loose comparison (stored names vs codes; not part of #52). */
-    private static boolean languageEquals(@Nullable String language1, @Nullable String language2) {
-        if (language1 == null || language2 == null) {
-            return language1 == null && language2 == null;
-        }
-        return language1.equalsIgnoreCase(language2)
-                || containsIgnoreCase(language1, language2)
-                || containsIgnoreCase(language2, language1);
     }
 
     private static boolean containsIgnoreCase(@Nullable String haystack, @Nullable String needle) {

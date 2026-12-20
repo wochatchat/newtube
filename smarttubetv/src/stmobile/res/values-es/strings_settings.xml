@@ -40,7 +40,7 @@
     <string name="mobile_settings_playback_summary">Reproducción automática, en segundo plano, velocidad</string>
     <string name="mobile_settings_quality">Calidad de vídeo</string>
     <string name="mobile_settings_captions">Subtítulos</string>
-    <string name="mobile_settings_captions_summary">Estilo, tamaño y posición</string>
+    <string name="mobile_settings_captions_summary">Visibilidad, idioma y estilo</string>
     <string name="mobile_settings_sponsorblock_on">Activado · salta patrocinios e intros</string>
     <string name="mobile_settings_dearrow_both">Mejores títulos y miniaturas</string>
     <string name="mobile_settings_dearrow_titles_only">Mejores títulos</string>
@@ -209,11 +209,12 @@
     <string name="mobile_settings_caption_style">Estilo</string>
     <string name="mobile_settings_caption_size">Tamaño</string>
     <string name="mobile_settings_caption_position">Distancia desde abajo</string>
-    <string name="mobile_settings_caption_per_channel">Recordar los subtítulos por canal</string>
-    <string name="mobile_settings_caption_per_channel_summary">Los subtítulos que actives vuelven solo en ese canal. Desactivado: tu último idioma de subtítulos te sigue a todos los vídeos</string>
+    <string name="mobile_settings_caption_enabled">Mostrar subtítulos</string>
+    <string name="mobile_settings_caption_enabled_summary">Mostrar subtítulos en todos los vídeos cuando estén disponibles</string>
+    <string name="mobile_settings_caption_language">Idioma de los subtítulos</string>
     <string name="mobile_settings_caption_system">Ajustes de subtítulos de Android</string>
     <string name="mobile_settings_caption_system_summary">Los usa el estilo Sistema</string>
-    <string name="mobile_settings_captions_note">Activa los subtítulos o elige su idioma con el botón CC del reproductor.</string>
+    <string name="mobile_settings_captions_note">Toca CC para activar o desactivar los subtítulos en todos los vídeos. Mantén pulsado para elegir el idioma. Si no está disponible, se usará otro idioma.</string>
 
     <!-- SponsorBlock -->
     <string name="mobile_settings_sponsorblock_summary">Salta las partes de los vídeos que la comunidad ha marcado</string>

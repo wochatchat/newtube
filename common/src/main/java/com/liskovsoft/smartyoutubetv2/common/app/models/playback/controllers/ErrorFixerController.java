@@ -1546,6 +1546,10 @@ public class ErrorFixerController extends BasePlayerController implements OnLong
     }
 
     private void disableSubtitles() {
+        if (getPlayer() != null && getPlayer().ownsCaptionSelection()) {
+            getPlayer().suppressCaptionsForCurrentVideo();
+            return;
+        }
         getPlayerData().setSubtitlesPerChannelEnabled(false); // Important!
         getPlayerData().setFormat(FormatItem.SUBTITLE_NONE);
     }

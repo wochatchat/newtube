@@ -42,7 +42,7 @@
     <string name="mobile_settings_playback_summary">Autoplay, background play, speed</string>
     <string name="mobile_settings_quality">Video quality</string>
     <string name="mobile_settings_captions">Captions</string>
-    <string name="mobile_settings_captions_summary">Style, size and position</string>
+    <string name="mobile_settings_captions_summary">Visibility, language and style</string>
     <string name="mobile_settings_sponsorblock_on">On · skips sponsors and intros</string>
     <string name="mobile_settings_dearrow_both">Better titles and thumbnails</string>
     <string name="mobile_settings_dearrow_titles_only">Better titles</string>
@@ -213,11 +213,12 @@
     <string name="mobile_settings_caption_style">Style</string>
     <string name="mobile_settings_caption_size">Size</string>
     <string name="mobile_settings_caption_position">Distance from the bottom</string>
-    <string name="mobile_settings_caption_per_channel">Remember captions per channel</string>
-    <string name="mobile_settings_caption_per_channel_summary">Captions you turn on come back for that channel only. Off: your last caption language follows you to every video</string>
+    <string name="mobile_settings_caption_enabled">Show captions</string>
+    <string name="mobile_settings_caption_enabled_summary">Show captions on all videos when available</string>
+    <string name="mobile_settings_caption_language">Caption language</string>
     <string name="mobile_settings_caption_system">Android caption settings</string>
     <string name="mobile_settings_caption_system_summary">Used by the System style</string>
-    <string name="mobile_settings_captions_note">Turn captions on, or pick their language, from the CC button in the player.</string>
+    <string name="mobile_settings_captions_note">Tap CC in the player to turn captions on or off for all videos. Press and hold to choose a language. If your language is unavailable, another caption track will be used.</string>
 
     <!-- SponsorBlock -->
     <string name="mobile_settings_sponsorblock_summary">Skips the parts of videos the community marked</string>

@@ -1,6 +1,7 @@
 package com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.track;
 
 import com.liskovsoft.sharedutils.helpers.Helpers;
+import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem;
 import com.liskovsoft.youtubeapi.videoinfo.models.TranslatedCaptionTrack;
 
 import java.util.regex.Pattern;
@@ -9,6 +10,14 @@ public class SubtitleTrack extends MediaTrack {
     private static final Pattern TRIM_PATTERN1 = Pattern.compile(" \\(.*\\) - .*");
     private static final Pattern TRIM_PATTERN2 = Pattern.compile(" - .*");
     private static final Pattern MARKER_PATTERN = Pattern.compile(".$");
+
+    /** Runtime BCP-47 tag; the legacy FormatItem language slot holds a display label. */
+    public String languageCode;
+
+    public static String languageCode(FormatItem item) {
+        MediaTrack track = item.getTrack();
+        return track instanceof SubtitleTrack ? ((SubtitleTrack) track).languageCode : null;
+    }
 
     public SubtitleTrack(int rendererIndex) {
         super(rendererIndex);
