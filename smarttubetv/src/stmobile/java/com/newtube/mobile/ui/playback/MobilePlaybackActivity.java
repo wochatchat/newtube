@@ -7482,7 +7482,7 @@ public class MobilePlaybackActivity extends MobileActivity
 
     private void toggleCaptions() {
         cancelAutoHide();
-        CaptionPreferences.setEnabled(this, !CaptionPreferences.isEnabled(this));
+        CaptionPreferences.toggle(this);
         showCaptionConfirmation();
         armAutoHide();
     }

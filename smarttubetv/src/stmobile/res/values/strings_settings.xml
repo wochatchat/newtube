@@ -215,7 +215,6 @@
     <string name="mobile_settings_caption_position">Distance from the bottom</string>
     <string name="mobile_settings_caption_enabled">Show captions</string>
     <string name="mobile_settings_caption_enabled_summary">Show captions on all videos when available</string>
-    <string name="mobile_settings_caption_language">Caption language</string>
     <string name="mobile_settings_caption_system">Android caption settings</string>
     <string name="mobile_settings_caption_system_summary">Used by the System style</string>
     <string name="mobile_settings_captions_note">Tap CC in the player to turn captions on or off for all videos. Press and hold to choose a language. If your language is unavailable, another caption track will be used.</string>

@@ -211,7 +211,6 @@
     <string name="mobile_settings_caption_position">Distancia desde abajo</string>
     <string name="mobile_settings_caption_enabled">Mostrar subtítulos</string>
     <string name="mobile_settings_caption_enabled_summary">Mostrar subtítulos en todos los vídeos cuando estén disponibles</string>
-    <string name="mobile_settings_caption_language">Idioma de los subtítulos</string>
     <string name="mobile_settings_caption_system">Ajustes de subtítulos de Android</string>
     <string name="mobile_settings_caption_system_summary">Los usa el estilo Sistema</string>
     <string name="mobile_settings_captions_note">Toca CC para activar o desactivar los subtítulos en todos los vídeos. Mantén pulsado para elegir el idioma. Si no está disponible, se usará otro idioma.</string>

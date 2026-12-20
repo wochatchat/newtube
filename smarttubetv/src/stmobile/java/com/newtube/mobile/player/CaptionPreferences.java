@@ -26,6 +26,10 @@ public final class CaptionPreferences {
         prefs(context).edit().putBoolean(ENABLED, enabled).apply();
     }
 
+    public static void toggle(Context context) {
+        setEnabled(context, !isEnabled(context));
+    }
+
     public static String language(Context context) {
         return prefs(context).getString(LANGUAGE, SYSTEM);
     }

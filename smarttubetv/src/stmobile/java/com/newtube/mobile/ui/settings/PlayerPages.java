@@ -424,9 +424,15 @@ final class PlayerPages {
     // Captions
     // ---------------------------------------------------------------------------------------------
 
+    static SettingsRow captionVisibility(Context context) {
+        return SettingsRow.toggle(context.getString(R.string.mobile_settings_caption_enabled),
+                context.getString(R.string.mobile_settings_caption_enabled_summary),
+                () -> CaptionPreferences.isEnabled(context), value -> CaptionPreferences.setEnabled(context, value));
+    }
+
     static SettingsRow captionLanguage(Context context) {
         Locale display = context.getResources().getConfiguration().getLocales().get(0);
-        SettingsRow.Choice<String> choice = SettingsRow.choice(context.getString(R.string.mobile_settings_caption_language));
+        SettingsRow.Choice<String> choice = SettingsRow.choice(context.getString(R.string.subtitle_language));
         choice.option(context.getString(R.string.mobile_settings_translate_system) + " · "
                 + CaptionPreferences.systemLocale().getDisplayName(display), CaptionPreferences.SYSTEM);
         java.util.Set<String> tags = new java.util.LinkedHashSet<>();
@@ -444,9 +450,7 @@ final class PlayerPages {
 
     static SettingsPages.Page captions(Context context) {
         List<SettingsRow> rows = new ArrayList<>();
-        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_caption_enabled),
-                context.getString(R.string.mobile_settings_caption_enabled_summary),
-                () -> CaptionPreferences.isEnabled(context), value -> CaptionPreferences.setEnabled(context, value)));
+        rows.add(captionVisibility(context));
         rows.add(captionLanguage(context));
 
         rows.add(SettingsRow.fromRadio(AppDialogUtil.createSubtitleStylesCategory(context),
